@@ -1,0 +1,35 @@
+{% extends 'base.html' %}
+{% block title %}Adicionar pessoa · {{ event.name }} · CrewPass{% endblock %}
+{% block body %}
+{% include 'components/header.html' %}
+<main class="mx-auto max-w-3xl px-4 py-8 sm:px-6">
+  <h1 class="text-3xl font-medium">Adicionar pessoa</h1>
+  <form class="mt-6 border border-line bg-panel p-5" method="get">
+    <label class="mb-2 block font-medium" for="team-name">Nome do profissional</label>
+    <div class="flex flex-col gap-3 sm:flex-row">
+      <input id="team-name" class="form-control" type="search" name="q" value="{{ query }}" maxlength="180" placeholder="Pesquise no cadastro da organização" required>
+      <button class="min-h-11 bg-brand px-5 font-semibold text-black" type="submit">Pesquisar</button>
+    </div>
+  </form>
+  {% if query %}
+    <ul class="mt-5 divide-y divide-line">
+      {% for person in people %}
+        <li class="flex flex-wrap items-center justify-between gap-3 py-3">
+          <div><strong>{{ person.full_name }}</strong><p class="text-sm text-muted">{{ person.company|default:'Sem empresa' }}</p></div>
+          {% if person.pk in enrolled %}<span class="text-sm text-muted">Já tem participação neste evento</span>
+          {% else %}
+            <form method="post">{% csrf_token %}
+              <button class="min-h-11 border border-line px-4 text-sm hover:border-brand" name="person" value="{{ person.pk }}" type="submit">Adicionar ao evento</button>
+            </form>
+          {% endif %}
+        </li>
+      {% empty %}<li class="py-3">Nenhum cadastro encontrado para “{{ query }}”.</li>{% endfor %}
+    </ul>
+    {% if has_more %}<p class="text-sm text-muted">Exibindo os primeiros 30 resultados. Digite mais uma parte do nome.</p>{% endif %}
+  {% endif %}
+  <div class="mt-5 flex flex-wrap items-center gap-5">
+    <a class="inline-flex min-h-11 items-center text-brand underline" href="{% url 'staff:assignment_person_create' organization.slug event.pk %}{% if query %}?name={{ query|urlencode }}{% endif %}">Cadastrar e adicionar</a>
+    <a class="inline-flex min-h-11 items-center text-muted underline" href="{% url 'credentials:list' organization.slug event.pk %}">Voltar à equipe</a>
+  </div>
+</main>
+{% endblock %}

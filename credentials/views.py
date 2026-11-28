@@ -49,6 +49,9 @@ def credential_list(request, org_slug, event_id):
         organization=membership.organization,
         event=event,
     ).select_related('staff_member', 'company', 'staff_member__team_category', 'staff_member__staff_role')
+    active_team = assignments.filter(status=EventAssignment.Status.ACTIVE, staff_member__is_active=True)
+    team_count = active_team.count()
+    ready_count = active_team.filter(credentials__status=Credential.Status.ACTIVE).count()
     query = request.GET.get('q', '').strip()
     if query:
         assignments = assignments.filter(
@@ -76,6 +79,7 @@ def credential_list(request, org_slug, event_id):
             'active_credential': active_by_assignment.get(assignment.pk),
             'eligible': (
                 assignment.status == EventAssignment.Status.ACTIVE
+                and assignment.staff_member.is_active
                 and event.status != Event.Status.CANCELLED
             ),
         }
@@ -89,6 +93,8 @@ def credential_list(request, org_slug, event_id):
             'membership': membership,
             'event': event,
             'rows': rows,
+            'team_count': team_count,
+            'ready_count': ready_count,
             'query': query,
         },
     )
@@ -203,8 +209,8 @@ def credential_action(request, org_slug, event_id, credential_id, action):
                 'Esta ação não pode ser desfeita.'
                 if action == 'cancel'
                 else (
-                    'O código atual deixará de ser válido e uma nova credencial '
-                    'será emitida.'
+                    f'Você vai emitir um novo QR para {credential.event_assignment.staff_member.full_name}. '
+                    'O QR anterior deixará de funcionar. O cadastro e o histórico da pessoa serão preservados.'
                 )
             ),
             'submit_label': (

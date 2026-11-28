@@ -10,3 +10,5 @@ node_modules/
 htmlcov/
 .git/
 docs/
+MaterialApoio/
+*.docx

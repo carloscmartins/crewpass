@@ -4,9 +4,8 @@ from django.db.models import Q
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 
-from credentials.models import Credential
+from access_control.models import Movement
 from organizations.access import get_membership, require_manager
-from staff.models import EventAssignment
 
 from .forms import EventForm
 from .models import Event
@@ -42,32 +41,11 @@ def event_detail(request, org_slug, pk):
     membership = get_membership(request, org_slug)
     require_manager(membership)
     event = get_object_or_404(Event, organization=membership.organization, pk=pk)
-    active_assignments = EventAssignment.objects.filter(
-        organization=membership.organization,
-        event=event,
-        status=EventAssignment.Status.ACTIVE,
-        staff_member__is_active=True,
-    )
-    active_assignment_count = active_assignments.count()
-    active_credential_count = Credential.objects.filter(
-        event_assignment__in=active_assignments,
-        status=Credential.Status.ACTIVE,
-    ).count()
-    return render(
-        request,
-        'events/event_detail.html',
-        {
-            'organization': membership.organization,
-            'membership': membership,
-            'event': event,
-            'active_assignment_count': active_assignment_count,
-            'active_credential_count': active_credential_count,
-            'missing_credential_count': max(
-                active_assignment_count - active_credential_count,
-                0,
-            ),
-        },
-    )
+    if event.status == Event.Status.FINISHED or (
+        event.status == Event.Status.ACTIVE and Movement.objects.filter(event=event).exists()
+    ):
+        return redirect('reports:dashboard', org_slug=org_slug, event_id=event.pk)
+    return redirect('credentials:list', org_slug=org_slug, event_id=event.pk)
 
 
 @login_required

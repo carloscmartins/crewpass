@@ -1,5 +1,7 @@
 from django.contrib.auth.decorators import login_required
-from django.shortcuts import get_object_or_404, render
+from django.shortcuts import get_object_or_404, redirect, render
+
+from django.urls import reverse
 
 from .models import Organization, OrganizationMembership
 
@@ -11,7 +13,13 @@ def dashboard(request):
         is_active=True,
         organization__is_active=True,
     ).select_related('organization')
-    return render(request, 'organizations/dashboard.html', {'memberships': memberships})
+    choices = list(memberships)
+    if len(choices) == 1:
+        membership = choices[0]
+        if membership.role == OrganizationMembership.Role.OPERATOR:
+            return redirect(reverse('access_control:event_list', args=[membership.organization.slug], query={'enter': 1}))
+        return redirect('events:list', org_slug=membership.organization.slug)
+    return render(request, 'organizations/dashboard.html', {'memberships': choices})
 
 
 @login_required

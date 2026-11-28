@@ -22,3 +22,6 @@
     </div>
   {% endif %}
 </header>
+{% if event and membership.role == 'ADMIN' or event and membership.role == 'SUPERVISOR' %}
+  {% include 'components/event_navigation.html' %}
+{% endif %}

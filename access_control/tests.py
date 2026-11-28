@@ -214,6 +214,21 @@ class AccessOperationTests(TestCase):
         self.assertNotContains(response, 'Pessoa sem credencial')
         self.assertFalse(Credential.objects.filter(event_assignment=inactive_assignment).exists())
 
+    def test_gate_accepts_active_credential_without_optional_category_or_role(self):
+        person = self.assignment.staff_member
+        person.team_category = None
+        person.staff_role = None
+        person.save(update_fields=['team_category', 'staff_role'])
+        self.grant_operator()
+        self.client.force_login(self.operator)
+        url = self.operation_url()
+        self.assertContains(self.client.post(url, {'intent': 'search', 'query': person.full_name}), person.full_name)
+        preview = self.client.post(url, {'intent': 'select', 'assignment_id': self.assignment.pk})
+        form = preview.context['movement_form']
+        response = self.client.post(url, {**form.initial, 'last_movement_id': '', 'intent': 'record', 'confirm': 'on'})
+        self.assertRedirects(response, url)
+        self.assertEqual(Movement.objects.get(event_assignment=self.assignment).movement_type, Movement.Type.ENTRY)
+
     def test_manual_selection_by_name_shows_preview_without_recording_movement(self):
         self.grant_operator()
         self.client.force_login(self.operator)

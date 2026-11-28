@@ -15,11 +15,11 @@
     <ul class="mt-8 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
       {% for membership in memberships %}
         <li>
-          <a class="group block h-full border border-line bg-panel p-6 transition hover:border-brand/70 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand" href="{% if membership.role == 'OPERATOR' %}{% url 'access_control:event_list' membership.organization.slug %}{% else %}{% url 'organizations:detail' membership.organization.slug %}{% endif %}">
+          <a class="group block h-full border border-line bg-panel p-6 transition hover:border-brand/70 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand" href="{% if membership.role == 'OPERATOR' %}{% url 'access_control:event_list' membership.organization.slug %}?enter=1{% else %}{% url 'events:list' membership.organization.slug %}{% endif %}">
             <span class="text-xs font-medium uppercase tracking-wider text-muted">Organização</span>
             <span class="mt-3 block text-xl font-medium text-primary">{{ membership.organization.name }}</span>
             <span class="mt-2 block text-xs uppercase tracking-wider text-muted">{{ membership.get_role_display }}</span>
-            <span class="mt-6 inline-flex items-center gap-2 text-sm font-medium text-brand">{% if membership.role == 'OPERATOR' %}Ver eventos autorizados{% else %}Abrir organização{% endif %} <span aria-hidden="true" class="transition group-hover:translate-x-1">→</span></span>
+            <span class="mt-6 inline-flex items-center gap-2 text-sm font-medium text-brand">{% if membership.role == 'OPERATOR' %}Ver eventos autorizados{% else %}Ver eventos{% endif %} <span aria-hidden="true" class="transition group-hover:translate-x-1">→</span></span>
           </a>
         </li>
       {% endfor %}

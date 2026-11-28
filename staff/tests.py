@@ -139,11 +139,29 @@ class StaffManagementTests(TestCase):
         assignment = EventAssignment.objects.get(staff_member=person, event=event)
         self.assertRedirects(
             response,
-            reverse('staff:assignment_list', args=[self.organization.slug]) + f'?event={event.pk}',
+            reverse('credentials:list', args=[self.organization.slug, event.pk], fragment=f'person-{assignment.pk}'),
         )
+        next_page = self.client.get(response.url)
+        self.assertContains(next_page, 'Adicionar pessoa')
+        self.assertContains(next_page, reverse('credentials:issue', args=[self.organization.slug, event.pk, assignment.pk]))
         self.assertEqual(assignment.staff_member.team_category, category)
         self.assertEqual(assignment.staff_member.staff_role, role)
         self.assertEqual(person.event_assignments.count(), 1)
+
+    def test_event_team_search_and_add_are_scoped_and_repeatable(self):
+        event = self.event()
+        person = StaffMember.objects.create(organization=self.organization, full_name='Pessoa local')
+        other_org = Organization.objects.create(name='Outra equipe')
+        other = StaffMember.objects.create(organization=other_org, full_name='Pessoa externa')
+        url = reverse('staff:event_team_add', args=[self.organization.slug, event.pk])
+        search = self.client.get(url, {'q': 'Pessoa'})
+        self.assertContains(search, person.full_name)
+        self.assertNotContains(search, other.full_name)
+        self.assertEqual(self.client.post(url, {'person': other.pk}).status_code, 404)
+        for _ in range(2):
+            self.assertEqual(self.client.post(url, {'person': person.pk}).status_code, 302)
+        self.assertEqual(event.assignments.count(), 1)
+        self.assertContains(self.client.get(url, {'q': 'Pessoa'}), 'Já tem participação')
 
     def test_same_function_name_can_be_registered_under_different_categories(self):
         for category_name in ('Segurança', 'Operação'):

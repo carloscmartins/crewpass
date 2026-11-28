@@ -94,23 +94,26 @@ def revoke_event_operator(event, grant_id, actor):
     return grant
 
 
+def eligible_assignments(event):
+    org_id = event.organization_id
+    return EventAssignment.objects.filter(
+        organization_id=org_id, event=event, status=EventAssignment.Status.ACTIVE,
+        staff_member__is_active=True, staff_member__organization_id=org_id,
+    ).filter(
+        Q(company__isnull=True) | Q(company__organization_id=org_id),
+        Q(staff_member__team_category__isnull=True) | Q(staff_member__team_category__organization_id=org_id),
+        Q(staff_member__staff_role__isnull=True) | Q(staff_member__staff_role__organization_id=org_id),
+    )
+
+
 def search_event_assignments(event, query):
     query = query.strip()
     if len(query) < 2:
         raise ValidationError('Digite pelo menos dois caracteres do nome ou informe o CPF completo.')
 
     digits = re.sub(r'\D', '', query)
-    assignments = EventAssignment.objects.filter(
-        organization_id=event.organization_id,
-        event=event,
-        status=EventAssignment.Status.ACTIVE,
-        staff_member__is_active=True,
-        staff_member__organization_id=event.organization_id,
-        staff_member__team_category__organization_id=event.organization_id,
-        staff_member__staff_role__organization_id=event.organization_id,
+    assignments = eligible_assignments(event).filter(
         credentials__status=Credential.Status.ACTIVE,
-    ).filter(
-        Q(company__isnull=True) | Q(company__organization_id=event.organization_id)
     ).select_related('staff_member', 'company', 'staff_member__team_category', 'staff_member__staff_role')
 
     if digits:
@@ -194,17 +197,8 @@ def record_movement(
 
     credential = Credential.objects.filter(
         pk=credential_id,
-        event_assignment__event=event,
-        event_assignment__organization_id=organization_id,
-        event_assignment__status=EventAssignment.Status.ACTIVE,
-        event_assignment__staff_member__is_active=True,
-        event_assignment__staff_member__organization_id=organization_id,
-        event_assignment__staff_member__team_category__organization_id=organization_id,
-        event_assignment__staff_member__staff_role__organization_id=organization_id,
+        event_assignment__in=eligible_assignments(event),
         status=Credential.Status.ACTIVE,
-    ).filter(
-        Q(event_assignment__company__isnull=True)
-        | Q(event_assignment__company__organization_id=organization_id)
     ).first()
     if credential is None:
         raise ValidationError('A credencial não está ativa para este evento.')

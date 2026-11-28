@@ -1,0 +1,16 @@
+<nav class="border-b border-line bg-panel" aria-label="Áreas do evento">
+  <div class="mx-auto max-w-7xl px-4 pt-3 sm:px-6 lg:px-8">
+    <a class="text-xs text-muted underline" href="{% url 'events:list' organization.slug %}">Eventos</a>
+    <span class="mx-1 text-muted" aria-hidden="true">/</span>
+    <span class="text-sm font-medium">{{ event.name }}</span>
+    <div class="event-tabs">
+      <a href="{% url 'credentials:list' organization.slug event.pk %}" {% if request.resolver_match.namespace == 'credentials' or request.resolver_match.namespace == 'staff' %}aria-current="page"{% endif %}>Equipe e pulseiras</a>
+      {% if event.status == 'ACTIVE' %}
+        <a href="{% url 'access_control:operation' organization.slug event.pk %}" {% if request.resolver_match.url_name == 'operation' or request.resolver_match.url_name == 'operator_management' %}aria-current="page"{% endif %}>Portaria</a>
+      {% else %}
+        <span aria-disabled="true" title="Disponível em eventos ativos">Portaria</span>
+      {% endif %}
+      <a href="{% url 'reports:dashboard' organization.slug event.pk %}" {% if request.resolver_match.namespace == 'reports' or request.resolver_match.url_name == 'movement_correction' %}aria-current="page"{% endif %}>Acompanhamento</a>
+    </div>
+  </div>
+</nav>

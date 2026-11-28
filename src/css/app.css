@@ -41,3 +41,20 @@
     outline-offset: 1px;
   }
 }
+
+.event-tabs {
+  display: flex;
+  gap: clamp(.65rem, 3vw, 2rem);
+  align-items: stretch;
+  margin-top: .4rem;
+}
+.event-tabs > * {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+  border-bottom: 2px solid transparent;
+  font-size: .875rem;
+  color: var(--color-muted);
+}
+.event-tabs a:hover, .event-tabs a:focus-visible { color: var(--color-primary); }
+.event-tabs [aria-current] { border-color: var(--color-brand); color: var(--color-brand); }

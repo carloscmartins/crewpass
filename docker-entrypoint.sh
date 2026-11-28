@@ -3,6 +3,7 @@ set -e
 
 # Aplicar migrações
 python manage.py migrate --noinput
+python manage.py collectstatic --noinput
 
 # Criar superusuário se não existir (opcional, via variável de ambiente)
 if [ -n "$DJANGO_SUPERUSER_EMAIL" ] && [ -n "$DJANGO_SUPERUSER_PASSWORD" ]; then

@@ -107,18 +107,13 @@ class EventManagementTests(TestCase):
             reverse('events:detail', args=[self.organization.slug, event.pk])
         )
 
-        self.assertContains(
-            response,
-            reverse('credentials:list', args=[self.organization.slug, event.pk]),
-        )
-        self.assertContains(
-            response,
-            reverse('staff:assignment_create', args=[self.organization.slug]),
-        )
-        self.assertEqual(response.context['active_assignment_count'], 0)
-        self.assertEqual(response.context['active_credential_count'], 0)
-        self.assertContains(response, 'Etapa 1 · Equipe')
-        self.assertContains(response, 'A operação ficará disponível quando o evento estiver ativo.')
+        team_url = reverse('credentials:list', args=[self.organization.slug, event.pk])
+        self.assertRedirects(response, team_url)
+        team = self.client.get(team_url)
+        self.assertContains(team, reverse('staff:event_team_add', args=[self.organization.slug, event.pk]))
+        self.assertContains(team, 'A portaria abre quando o evento está ativo.')
+        self.assertEqual(team.context['team_count'], 0)
+        self.assertEqual(team.context['ready_count'], 0)
 
     def test_event_detail_shows_assignment_and_credential_progress(self):
         event = Event.objects.create(
@@ -153,12 +148,12 @@ class EventManagementTests(TestCase):
         issue_credential(assignment, actor=self.user)
 
         response = self.client.get(
-            reverse('events:detail', args=[self.organization.slug, event.pk])
+            reverse('events:detail', args=[self.organization.slug, event.pk]), follow=True,
         )
 
-        self.assertEqual(response.context['active_assignment_count'], 1)
-        self.assertEqual(response.context['active_credential_count'], 1)
-        self.assertContains(response, '1 de 1 participações com credencial ativa.')
+        self.assertEqual(response.context['team_count'], 1)
+        self.assertEqual(response.context['ready_count'], 1)
+        self.assertContains(response, '1 na equipe · 1 com credencial ativa')
         self.assertContains(
             response,
             reverse('access_control:operation', args=[self.organization.slug, event.pk]),

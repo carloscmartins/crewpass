@@ -7,11 +7,12 @@
 <main class="mx-auto w-full max-w-7xl px-4 py-7 sm:px-6 lg:px-8 lg:py-10">
   <div class="flex flex-col gap-4 border-b border-line pb-5 sm:flex-row sm:items-end sm:justify-between">
     <div>
-      <a class="text-sm text-muted underline decoration-line underline-offset-4 hover:text-brand" href="{% url 'reports:event_list' organization.slug %}">← Eventos e relatórios</a>
+      <a class="text-sm text-muted underline decoration-line underline-offset-4 hover:text-brand" href="{% url 'events:list' organization.slug %}">← Eventos</a>
       <p class="mt-3 text-xs font-semibold uppercase tracking-[0.2em] text-brand">{{ event.get_status_display }} · {{ event.location }}</p>
-      <h1 class="mt-1 text-3xl font-medium tracking-tight">{{ event.name }}</h1>
+      <h1 class="mt-1 text-3xl font-medium tracking-tight">Acompanhamento</h1>
     </div>
     <div class="flex flex-wrap gap-3">
+      {% if event.status != 'CANCELLED' %}<a class="inline-flex min-h-11 items-center text-brand underline" href="{% url 'staff:event_team_add' organization.slug event.pk %}">Adicionar pessoa</a>{% endif %}
       <a class="inline-flex min-h-11 items-center justify-center border border-line px-4 text-sm font-medium transition hover:border-brand hover:text-brand" href="{% url 'reports:present_list' organization.slug event.pk %}">Ver presentes</a>
       <a class="inline-flex min-h-11 items-center justify-center bg-brand px-4 text-sm font-semibold uppercase tracking-wider text-black transition hover:bg-brand-strong" href="{% url 'reports:history' organization.slug event.pk %}">Histórico</a>
     </div>
@@ -27,6 +28,31 @@
       <div class="border border-line bg-panel p-4 sm:p-5"><dt class="text-xs uppercase tracking-wider text-muted">Saíram e não voltaram</dt><dd class="mt-3 text-3xl font-medium">{{ metrics.exited }}</dd><p class="mt-1 text-xs text-muted">Última movimentação válida: saída</p></div>
       <div class="border border-line bg-panel p-4 sm:p-5"><dt class="text-xs uppercase tracking-wider text-muted">Horas totais de permanência</dt><dd class="mt-3 text-2xl font-medium text-brand">{{ metrics.total_presence }}</dd><p class="mt-1 text-xs text-muted">Soma estimada da equipe; não é apuração de jornada</p></div>
     </dl>
+  </section>
+
+  <section class="mt-7 overflow-hidden border border-line bg-panel" aria-labelledby="recent-title">
+    <div class="flex flex-col gap-3 border-b border-line px-5 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+      <div><h2 id="recent-title" class="font-medium">Movimentações recentes</h2><p class="mt-1 text-xs text-muted">Registros invalidados continuam visíveis para preservar a auditoria.</p></div>
+      <a class="text-sm font-medium text-brand underline decoration-brand/30 underline-offset-4" href="{% url 'reports:history' organization.slug event.pk %}">Abrir histórico completo</a>
+    </div>
+    <div class="overflow-x-auto">
+      <table class="w-full min-w-[50rem] text-left text-sm">
+        <thead class="border-b border-line bg-black/30 text-xs uppercase tracking-wider text-muted"><tr><th class="px-4 py-3 font-medium">Profissional</th><th class="px-4 py-3 font-medium">Movimentação</th><th class="px-4 py-3 font-medium">Registrada em</th><th class="px-4 py-3 font-medium">Responsável</th><th class="px-4 py-3 font-medium">Situação</th></tr></thead>
+        <tbody class="divide-y divide-line">
+          {% for movement in recent_movements %}
+            <tr>
+              <td class="px-4 py-3 font-medium">{{ movement.event_assignment.staff_member.full_name }}</td>
+              <td class="px-4 py-3">{{ movement.get_movement_type_display }}</td>
+              <td class="px-4 py-3 text-muted">{{ movement.recorded_at|date:'d/m/Y H:i:s' }}</td>
+              <td class="px-4 py-3 text-muted">{{ movement.recorded_by_label }}</td>
+              <td class="px-4 py-3">{% if movement.is_valid %}<span class="text-emerald-300">Válida</span>{% else %}<span class="text-amber-200">Invalidada</span>{% endif %}</td>
+            </tr>
+          {% empty %}
+            <tr><td class="px-5 py-8 text-sm text-muted" colspan="5">Ainda não há movimentações neste evento.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
   </section>
 
   <section class="mt-7 overflow-hidden border border-line bg-panel" aria-labelledby="presence-periods-title">
@@ -58,29 +84,6 @@
     </div>
   </section>
 
-  <section class="mt-7 overflow-hidden border border-line bg-panel" aria-labelledby="recent-title">
-    <div class="flex flex-col gap-3 border-b border-line px-5 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
-      <div><h2 id="recent-title" class="font-medium">Movimentações recentes</h2><p class="mt-1 text-xs text-muted">Registros invalidados continuam visíveis para preservar a auditoria.</p></div>
-      <a class="text-sm font-medium text-brand underline decoration-brand/30 underline-offset-4" href="{% url 'reports:history' organization.slug event.pk %}">Abrir histórico completo</a>
-    </div>
-    <div class="overflow-x-auto">
-      <table class="w-full min-w-[50rem] text-left text-sm">
-        <thead class="border-b border-line bg-black/30 text-xs uppercase tracking-wider text-muted"><tr><th class="px-4 py-3 font-medium">Profissional</th><th class="px-4 py-3 font-medium">Movimentação</th><th class="px-4 py-3 font-medium">Registrada em</th><th class="px-4 py-3 font-medium">Responsável</th><th class="px-4 py-3 font-medium">Situação</th></tr></thead>
-        <tbody class="divide-y divide-line">
-          {% for movement in recent_movements %}
-            <tr>
-              <td class="px-4 py-3 font-medium">{{ movement.event_assignment.staff_member.full_name }}</td>
-              <td class="px-4 py-3">{{ movement.get_movement_type_display }}</td>
-              <td class="px-4 py-3 text-muted">{{ movement.recorded_at|date:'d/m/Y H:i:s' }}</td>
-              <td class="px-4 py-3 text-muted">{{ movement.recorded_by_label }}</td>
-              <td class="px-4 py-3">{% if movement.is_valid %}<span class="text-emerald-300">Válida</span>{% else %}<span class="text-amber-200">Invalidada</span>{% endif %}</td>
-            </tr>
-          {% empty %}
-            <tr><td class="px-5 py-8 text-sm text-muted" colspan="5">Ainda não há movimentações neste evento.</td></tr>
-          {% endfor %}
-        </tbody>
-      </table>
-    </div>
-  </section>
+
 </main>
 {% endblock %}

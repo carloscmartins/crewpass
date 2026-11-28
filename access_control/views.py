@@ -3,9 +3,9 @@ import uuid
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied, ValidationError
-from django.db.models import Q
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
+from django.utils import timezone
 
 from credentials.models import Credential
 from events.models import Event
@@ -24,6 +24,7 @@ from .forms import (
 from .models import EventOperatorGrant, Movement
 from .permissions import get_event_access, require_active_user
 from .services import (
+    eligible_assignments,
     grant_event_operator,
     invalidate_latest_movement,
     next_movement_type,
@@ -59,18 +60,7 @@ def _render_operation(request, membership, event, **extra_context):
 
 
 def _active_credential_for_assignment(event, assignment_id):
-    assignments = EventAssignment.objects.select_related(
-        'staff_member', 'company'
-    ).filter(
-        organization_id=event.organization_id,
-        event=event,
-        status=EventAssignment.Status.ACTIVE,
-        staff_member__is_active=True,
-        staff_member__organization_id=event.organization_id,
-        credentials__status=Credential.Status.ACTIVE,
-    ).filter(
-        Q(company__isnull=True) | Q(company__organization_id=event.organization_id)
-    )
+    assignments = eligible_assignments(event).filter(credentials__status=Credential.Status.ACTIVE)
     assignment = get_object_or_404(
         assignments,
         pk=assignment_id,
@@ -83,7 +73,7 @@ def _active_credential_for_assignment(event, assignment_id):
     return assignment, credential
 
 
-def _active_credential_by_code(event, organization_id, code):
+def _active_credential_by_code(event, code):
     return Credential.objects.select_related(
         'event_assignment__staff_member',
         'event_assignment__company',
@@ -92,14 +82,7 @@ def _active_credential_by_code(event, organization_id, code):
     ).filter(
         code=code,
         status=Credential.Status.ACTIVE,
-        event_assignment__event=event,
-        event_assignment__organization_id=organization_id,
-        event_assignment__status=EventAssignment.Status.ACTIVE,
-        event_assignment__staff_member__is_active=True,
-        event_assignment__staff_member__organization_id=organization_id,
-    ).filter(
-        Q(event_assignment__company__isnull=True)
-        | Q(event_assignment__company__organization_id=organization_id)
+        event_assignment__in=eligible_assignments(event),
     ).first()
 
 
@@ -142,6 +125,10 @@ def event_list(request, org_slug):
             operator_grants__is_active=True,
         )
     events = events.distinct().order_by('starts_at', 'name')
+    if membership.role == OrganizationMembership.Role.OPERATOR and request.GET.get('enter') == '1':
+        options = list(events[:2])
+        if len(options) == 1:
+            return redirect('access_control:operation', org_slug=org_slug, event_id=options[0].pk)
     response = render(
         request,
         'access_control/event_list.html',
@@ -217,7 +204,6 @@ def operation(request, org_slug, event_id):
             )
         credential = _active_credential_by_code(
             event,
-            membership.organization_id,
             form.cleaned_data['credential_code'].strip(),
         )
         if credential is None:
@@ -225,7 +211,7 @@ def operation(request, org_slug, event_id):
                 request,
                 membership,
                 event,
-                operation_error='Credencial inválida, inativa ou não vinculada a este evento.',
+                operation_error='Credencial inválida, inativa ou não vinculada a este evento. Encaminhe ao credenciamento.',
             )
         return _render_operation(request, membership, event, **_preview_context(credential))
 
@@ -250,7 +236,6 @@ def operation(request, org_slug, event_id):
             if credential_id.isdigit():
                 credential = _active_credential_by_id(
                     event,
-                    membership.organization_id,
                     int(credential_id),
                 )
             preview = _preview_context(credential) if credential else {}
@@ -276,7 +261,6 @@ def operation(request, org_slug, event_id):
         except ValidationError as error:
             credential = _active_credential_by_id(
                 event,
-                membership.organization_id,
                 data['credential_id'],
             )
             preview = _preview_context(credential) if credential else {}
@@ -292,7 +276,7 @@ def operation(request, org_slug, event_id):
         messages.success(
             request,
             f'{action.capitalize()} registrada para '
-            f'{movement.event_assignment.staff_member.full_name}.'
+            f'{movement.event_assignment.staff_member.full_name} às {timezone.localtime(movement.occurred_at):%H:%M}.'
             if created
             else f'Esta confirmação já havia sido registrada como {action}.',
         )
@@ -306,7 +290,7 @@ def operation(request, org_slug, event_id):
     )
 
 
-def _active_credential_by_id(event, organization_id, credential_id):
+def _active_credential_by_id(event, credential_id):
     return Credential.objects.select_related(
         'event_assignment__staff_member',
         'event_assignment__company',
@@ -315,14 +299,7 @@ def _active_credential_by_id(event, organization_id, credential_id):
     ).filter(
         pk=credential_id,
         status=Credential.Status.ACTIVE,
-        event_assignment__event=event,
-        event_assignment__organization_id=organization_id,
-        event_assignment__status=EventAssignment.Status.ACTIVE,
-        event_assignment__staff_member__is_active=True,
-        event_assignment__staff_member__organization_id=organization_id,
-    ).filter(
-        Q(event_assignment__company__isnull=True)
-        | Q(event_assignment__company__organization_id=organization_id)
+        event_assignment__in=eligible_assignments(event),
     ).first()
 
 

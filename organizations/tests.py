@@ -25,7 +25,7 @@ class OrganizationAccessTests(TestCase):
 
         response = self.client.get(reverse('organizations:dashboard'))
 
-        self.assertContains(response, self.organization.name)
+        self.assertRedirects(response, reverse('events:list', args=[self.organization.slug]))
 
     def test_member_can_open_organization(self):
         self.client.force_login(self.user)

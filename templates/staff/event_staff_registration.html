@@ -5,11 +5,11 @@
 {% block body %}
 {% include 'components/header.html' %}
 <main class="mx-auto w-full max-w-5xl px-4 py-8 sm:px-6 lg:px-8 lg:py-12">
-  <a class="text-sm text-muted underline decoration-line underline-offset-4 transition hover:text-brand" href="{{ cancel_url }}">← {{ event.name }}</a>
+  <a class="text-sm text-muted underline decoration-line underline-offset-4 transition hover:text-brand" href="{{ cancel_url }}">← Equipe e pulseiras</a>
   <header class="mt-7">
     <p class="text-xs font-semibold uppercase tracking-[0.2em] text-brand">Equipe do evento</p>
-    <h1 class="mt-2 text-3xl font-medium tracking-tight">Cadastrar e associar profissional</h1>
-    <p class="mt-2 text-sm leading-6 text-muted">Cadastre os dados reutilizáveis da pessoa e defina a categoria e a função somente para este evento.</p>
+    <h1 class="mt-2 text-3xl font-medium tracking-tight">Cadastrar novo profissional</h1>
+    <p class="mt-2 text-sm leading-6 text-muted">Ao salvar, a pessoa passa a fazer parte da equipe deste evento.</p>
     <p class="mt-2 text-sm text-primary">{{ event.name }} · {{ event.location }}</p>
   </header>
 
@@ -18,7 +18,7 @@
     <section class="border border-line bg-panel p-5 sm:p-7" aria-labelledby="person-data-title">
       <h2 id="person-data-title" class="text-lg font-medium">Dados do profissional</h2>
       <p class="mt-1 text-sm text-muted">O CPF é opcional; informe somente os dados necessários.</p>
-      <p class="mt-2 text-xs text-muted">Empresa, categoria e função são definidas na seção abaixo, para este evento.</p>
+      <p class="mt-2 text-xs text-muted">Empresa, categoria e função fazem parte do cadastro do profissional.</p>
       {% if person_form.non_field_errors %}<div class="mt-4 border border-red-900 bg-red-950/40 px-4 py-3 text-sm text-red-200" role="alert">{{ person_form.non_field_errors }}</div>{% endif %}
       <div class="mt-5 grid gap-4 sm:grid-cols-2">
         {% for field in person_form %}
@@ -37,8 +37,8 @@
     </section>
 
     <section class="border border-line bg-panel p-5 sm:p-7" aria-labelledby="event-assignment-title">
-      <h2 id="event-assignment-title" class="text-lg font-medium">Categoria, função e turno neste evento</h2>
-      <p class="mt-1 text-sm text-muted">Selecione a categoria, a função e o turno previsto do profissional para este evento.</p>
+      <h2 id="event-assignment-title" class="text-lg font-medium">Dados deste evento</h2>
+      <p class="mt-1 text-sm text-muted">Informe o turno e as observações desta participação, se necessário.</p>
       {% if assignment_form.non_field_errors %}<div class="mt-4 border border-red-900 bg-red-950/40 px-4 py-3 text-sm text-red-200" role="alert">{{ assignment_form.non_field_errors }}</div>{% endif %}
       <div class="mt-5 grid gap-4 sm:grid-cols-2">
         {% for field in assignment_form %}
@@ -50,29 +50,18 @@
           </div>
         {% endfor %}
       </div>
-      <div class="mt-5 border-t border-line pt-5">
-        <label class="mb-2 block text-sm font-medium" for="id_shift">Turno previsto</label>
-        <select name="shift" class="form-control" id="id_shift">
-          <option value="">Sem turno previsto</option>
-          {% for shift in shifts %}
-            <option value="{{ shift.pk }}" {% if shift_selected and shift.pk == shift_selected.pk %}selected{% endif %}>{{ shift.name }} — {{ shift.starts_at|time:'H:i' }}–{{ shift.ends_at|time:'H:i' }}</option>
-          {% endfor %}
-        </select>
-        <p class="mt-1.5 text-xs leading-5 text-muted">Opcional. Selecione um turno cadastrado na organização.</p>
-      </div>
-      <p class="mt-2 text-xs text-muted">Categoria, função e turno são da participação neste evento. A empresa é herdada do cadastro do profissional.</p>
     </section>
 
     <div class="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
       <a class="inline-flex min-h-11 items-center justify-center border border-line px-5 text-sm font-medium hover:border-brand hover:text-brand" href="{{ cancel_url }}">Cancelar</a>
-      <button class="min-h-11 bg-brand px-5 text-sm font-semibold uppercase tracking-wider text-black transition hover:bg-brand-strong" type="submit">Cadastrar e associar ao evento</button>
+      <button class="min-h-11 bg-brand px-5 text-sm font-semibold uppercase tracking-wider text-black transition hover:bg-brand-strong" type="submit">Cadastrar e adicionar</button>
     </div>
   </form>
 </main>
 <script>
   (() => {
-    const category = document.querySelector('#id_assignment-team_category');
-    const role = document.querySelector('#id_assignment-staff_role');
+    const category = document.querySelector('#id_person-team_category');
+    const role = document.querySelector('#id_person-staff_role');
     if (!category || !role) return;
 
     const updateRoles = () => {

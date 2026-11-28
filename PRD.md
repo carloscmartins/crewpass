@@ -97,7 +97,7 @@ As permissões exatas poderão ser simplificadas durante a implementação, mas 
 - Apoio à impressão/exportação da credencial para pulseira física.
 - Registro de entrada e saída por leitura de QR Code.
 - Pesquisa manual como alternativa à leitura.
-- Sugestão automática de entrada ou saída, com possibilidade de alteração pelo operador.
+- Sugestão automática de entrada ou saída, com confirmação explícita pelo operador.
 - Lista de profissionais presentes.
 - Histórico de movimentações.
 - Dashboard e relatórios básicos.
@@ -247,7 +247,7 @@ Após a leitura, o sistema deverá:
 4. Identificar o profissional e os dados relevantes da participação.
 5. Consultar a última movimentação válida.
 6. Sugerir a próxima operação.
-7. Permitir que o operador altere a sugestão.
+7. Exibir a ação sugerida junto ao nome do profissional.
 8. Solicitar confirmação explícita.
 9. Validar novamente a situação no servidor antes de gravar.
 
@@ -404,16 +404,14 @@ Correções deverão exigir justificativa, usuário responsável, data/hora e re
 
 ## 9. Fluxos operacionais
 
-### 9.1 Credenciamento
+### 9.1 Preparação e acompanhamento do evento
 
-1. Administrador acessa a organização.
-2. Seleciona ou cadastra um evento.
-3. Cadastra ou importa profissionais.
-4. Associa profissionais ao evento, informando empresa, categoria e função.
-5. Confere os dados da participação.
-6. Confirma a emissão das credenciais.
-7. O sistema gera códigos e QR Codes individuais.
-8. O usuário imprime ou exporta as credenciais para aplicação nas pulseiras.
+1. Com uma organização ativa, o gestor entra na lista de eventos. Com várias, escolhe onde trabalhar.
+2. Em **Equipe e pulseiras**, pesquisa pelo nome e adiciona a pessoa ao evento ou usa **Cadastrar e adicionar**.
+3. A linha da pessoa reúne a situação da credencial e as ações de emissão, impressão e substituição.
+4. O gestor pode autorizar operadores e abrir a portaria de um evento ativo enquanto continua montando a equipe.
+5. Ao reabrir um evento ativo com movimentações, o gestor chega a **Acompanhamento**, com presentes e registros recentes. As áreas do evento continuam acessíveis.
+6. O operador entra diretamente na portaria quando há um único evento autorizado na organização. Quando há vários, escolhe o evento.
 
 ### 9.2 Entrada e saída — sugestão automática com confirmação
 
@@ -497,7 +495,7 @@ Elementos:
 - Resultado da identificação do profissional.
 - Empresa, categoria e função.
 - Operação sugerida em destaque.
-- Controles claros para manter ou alterar a operação.
+- Botão que identifica a ação a confirmar: entrada ou saída.
 - Botão explícito de confirmação.
 - Resultado da gravação.
 - Mensagens de erro e orientação.
@@ -931,7 +929,7 @@ A ordem abaixo é uma proposta inicial e poderá ser ajustada conforme a valida�
 - [x] Guiar a preparação do evento em etapas: equipe, credenciais e operação, indicando o próximo passo e o que falta.
 - [x] Permitir cadastrar um novo profissional e associá-lo ao evento na mesma tela, mantendo `StaffMember` separado de `EventAssignment`.
 - [x] Cadastrar categorias e suas funções em um único fluxo; filtrar as funções pela categoria na participação.
-- [ ] Simplificar a operação para identificar, conferir a ação sugerida e confirmar, com pesquisa manual como alternativa clara à câmera.
+- [x] Simplificar a operação para identificar, conferir a ação sugerida e confirmar, com pesquisa manual como alternativa clara à câmera.
 - [ ] Revisar o modelo completo de presença operacional: separar turno previsto de movimentações reais e representar entrada, saída, duração e checkout pendente.
 - [x] Associar o turno à participação do profissional no evento, com horário de início e término (turnos noturnos podem atravessar a meia-noite); não bloqueiam movimentações reais.
 - [ ] Validar com o cliente se o número físico da pulseira precisa ser armazenado; somente então definir campo opcional, unicidade e comportamento na substituição da credencial.
@@ -943,7 +941,7 @@ A ordem abaixo é uma proposta inicial e poderá ser ajustada conforme a valida�
 
 **Critério de conclusão:** um gestor consegue preparar um evento sem depender de orientação externa; a equipe consegue operar e consultar permanências por data/turno, mantendo histórico, isolamento e correções auditáveis. A duração é calculada a partir das movimentações reais e continua sendo permanência operacional estimada — não inclui regras de ponto, intervalos legais, horas extras ou folha de pagamento.
 
-**Status:** em andamento. A página do evento guia a preparação; um profissional novo pode ser cadastrado e associado ao evento na mesma tela, mantendo os modelos separados; categorias e funções são gerenciadas juntas, com atalho para reabrir uma categoria existente e função filtrada pela categoria na participação; participações permitem cadastrar um turno por data; e a ação de invalidação ficou mais clara. Fluxo de operação e filtros por data/turno continuam pendentes. A inclusão do número físico da pulseira aguarda validação do cliente. O arquivo `MaterialApoio/EVENTO DELL.xlsx` será usado como referência, não como formato de importação direta.
+**Status:** em andamento. A página do evento guia a preparação; um profissional novo pode ser cadastrado e associado ao evento na mesma tela, mantendo os modelos separados; categorias e funções são gerenciadas juntas, com atalho para reabrir uma categoria existente e função filtrada pela categoria na participação; o cadastro atual permite um turno por participação; e a ação de invalidação ficou mais clara. A portaria identifica a pessoa, mostra a ação e pede confirmação. Os filtros por data e turno continuam pendentes. A inclusão do número físico da pulseira aguarda validação do cliente. O arquivo `MaterialApoio/EVENTO DELL.xlsx` será usado como referência, não como formato de importação direta.
 
 ### Sprint 7 — Importação e preparação para piloto (replanejado)
 

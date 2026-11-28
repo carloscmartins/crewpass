@@ -6,6 +6,11 @@ app_name = 'staff'
 
 urlpatterns = [
     path(
+        'organizations/<slug:org_slug>/events/<int:event_id>/team/add/',
+        views.event_team_add,
+        name='event_team_add',
+    ),
+    path(
         'organizations/<slug:org_slug>/companies/',
         views.company_list,
         name='company_list',

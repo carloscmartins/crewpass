@@ -20,7 +20,7 @@
           <p class="text-xs font-semibold uppercase tracking-wider text-brand">Evento ativo</p>
           <h3 class="mt-3 text-xl font-medium">{{ event.name }}</h3>
           <p class="mt-1 text-sm text-muted">{{ event.location }} · {{ event.starts_at|date:'d/m/Y H:i' }}</p>
-          <a class="mt-5 inline-flex min-h-11 w-full items-center justify-center bg-brand px-4 text-sm font-semibold text-black transition hover:bg-brand-strong focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand sm:w-auto" href="{% url 'access_control:operation' organization.slug event.pk %}">Abrir operação</a>
+          <a class="mt-5 inline-flex min-h-11 w-full items-center justify-center bg-brand px-4 text-sm font-semibold text-black transition hover:bg-brand-strong focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand sm:w-auto" href="{% url 'access_control:operation' organization.slug event.pk %}">Abrir portaria</a>
         </li>
       {% empty %}
         <li class="border border-line bg-panel p-6 text-sm leading-6 text-muted md:col-span-2 xl:col-span-3">

@@ -19,7 +19,11 @@ services:
     networks:
       - crewpass_default
     healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:8000/"]
+      test:
+        - CMD-SHELL
+        - >-
+          curl -fsS -o /dev/null -H "Host: $${DJANGO_ALLOWED_HOSTS%%,*}"
+          -H 'X-Forwarded-Proto: https' http://127.0.0.1:8000/accounts/login/
       interval: 30s
       timeout: 10s
       retries: 3

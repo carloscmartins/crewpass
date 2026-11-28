@@ -3,6 +3,7 @@ from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.db import IntegrityError, transaction
 from django.db.models import Q
+from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 
@@ -491,6 +492,36 @@ def assignment_create(request, org_slug):
 
 
 @login_required
+def event_team_add(request, org_slug, event_id):
+    membership = get_membership(request, org_slug)
+    require_manager(membership)
+    org = membership.organization
+    event = get_object_or_404(Event.objects.exclude(status=Event.Status.CANCELLED), organization=org, pk=event_id)
+    people = StaffMember.objects.filter(organization=org, is_active=True).select_related('company')
+    people = people.filter(Q(company__isnull=True) | Q(company__organization=org))
+    query = request.GET.get('q', '').strip()
+    if request.method == 'POST':
+        try:
+            person = forms.ModelChoiceField(queryset=people).clean(request.POST.get('person'))
+        except forms.ValidationError as error:
+            raise Http404 from error
+        assignment, created = EventAssignment.objects.get_or_create(
+            event=event, staff_member=person, organization=org, defaults={'company': person.company},
+        )
+        if created:
+            messages.success(request, f'{person.full_name} agora faz parte da equipe de {event.name}.')
+        else:
+            messages.info(request, 'Esta pessoa já tem uma participação neste evento.')
+        return redirect(reverse('credentials:list', args=[org_slug, event.pk], fragment=f'person-{assignment.pk}'))
+    matches = list(people.filter(full_name__icontains=query).order_by('full_name', 'pk')[:31]) if query else []
+    enrolled = set(event.assignments.filter(organization=org, staff_member__in=matches).values_list('staff_member_id', flat=True))
+    return render(request, 'staff/event_team_add.html', {
+        **_common_context(membership), 'event': event, 'query': query, 'people': matches[:30],
+        'enrolled': enrolled, 'has_more': len(matches) > 30,
+    })
+
+
+@login_required
 def assignment_person_create(request, org_slug, event_id):
     membership = get_membership(request, org_slug)
     require_manager(membership)
@@ -503,6 +534,7 @@ def assignment_person_create(request, org_slug, event_id):
         request.POST if request.method == 'POST' else None,
         organization=membership.organization,
         prefix='person',
+        initial={'full_name': request.GET.get('name', '')[:180]},
     )
     assignment_form = EventAssignmentForm(
         request.POST if request.method == 'POST' else None,
@@ -510,22 +542,6 @@ def assignment_person_create(request, org_slug, event_id):
         include_event_staff=False,
         prefix='assignment',
     )
-    shift_form = forms.ModelChoiceField(
-        queryset=Shift.objects.filter(
-            organization=membership.organization,
-            is_active=True,
-        ).order_by('name'),
-        required=False,
-        empty_label='Sem turno previsto',
-        widget=forms.Select(attrs={'class': 'form-control'}),
-    )
-    shift_value = request.POST.get('shift', '') if request.method == 'POST' else ''
-    shift_selected = Shift.objects.filter(
-        pk=shift_value,
-        organization=membership.organization,
-        is_active=True,
-    ).first() if shift_value.isdigit() else None
-
     if request.method == 'POST' and person_form.is_valid() and assignment_form.is_valid():
         try:
             with transaction.atomic():
@@ -539,6 +555,7 @@ def assignment_person_create(request, org_slug, event_id):
                 assignment.company = person.company
                 assignment.status = EventAssignment.Status.ACTIVE
                 assignment.save()
+                shift_selected = assignment_form.cleaned_data['shift']
                 if shift_selected:
                     EventAssignmentShift.objects.create(
                         event_assignment=assignment,
@@ -553,10 +570,10 @@ def assignment_person_create(request, org_slug, event_id):
         else:
             messages.success(
                 request,
-                'Profissional cadastrado e associado ao evento.',
+                f'{person.full_name} agora faz parte da equipe de {event.name}.',
             )
             return redirect(
-                f"{reverse('staff:assignment_list', args=[membership.organization.slug])}?event={event.pk}"
+                reverse('credentials:list', args=[org_slug, event.pk], fragment=f'person-{assignment.pk}')
             )
 
     return render(
@@ -567,11 +584,8 @@ def assignment_person_create(request, org_slug, event_id):
             'event': event,
             'person_form': person_form,
             'assignment_form': assignment_form,
-            'shift_form': shift_form,
-            'shifts': Shift.objects.filter(organization=membership.organization, is_active=True).order_by('name'),
-            'shift_selected': shift_selected,
             'cancel_url': reverse(
-                'events:detail',
+                'credentials:list',
                 args=[membership.organization.slug, event.pk],
             ),
         },
