@@ -108,5 +108,7 @@ LOGIN_REDIRECT_URL = 'organizations:dashboard'
 LOGOUT_REDIRECT_URL = 'accounts:login'
 
 SECURE_SSL_REDIRECT = not DEBUG
+# HTTPS forms need same-origin referrer information for Django's CSRF checks.
+SECURE_REFERRER_POLICY = 'same-origin'
 SESSION_COOKIE_SECURE = not DEBUG
 CSRF_COOKIE_SECURE = not DEBUG

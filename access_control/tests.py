@@ -1,7 +1,7 @@
 import uuid
 
 from django.core.exceptions import PermissionDenied, ValidationError
-from django.test import TestCase
+from django.test import Client, TestCase
 from django.urls import reverse
 
 from accounts.models import User
@@ -93,6 +93,21 @@ class AccessOperationTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertNotContains(response, self.event.name)
         self.assertEqual(self.client.get(self.operation_url()).status_code, 403)
+
+    def test_https_manual_search_preserves_origin_and_requires_csrf_token(self):
+        self.grant_operator()
+        client = Client(enforce_csrf_checks=True)
+        client.force_login(self.operator)
+        url = self.operation_url()
+        page = client.get(url, secure=True)
+        self.assertEqual(page.headers['Referrer-Policy'], 'same-origin')
+        data = {'intent': 'search', 'query': self.assignment.staff_member.full_name}
+        origin = 'https://testserver'
+        self.assertEqual(client.post(url, data, secure=True, HTTP_ORIGIN=origin).status_code, 403)
+        data['csrfmiddlewaretoken'] = page.context['csrf_token']
+        results = client.post(url, data, secure=True, HTTP_ORIGIN=origin)
+        self.assertContains(results, self.assignment.staff_member.full_name)
+        self.assertFalse(Movement.objects.filter(event=self.event).exists())
 
     def test_manager_can_grant_event_access_and_operator_can_open_only_that_event(self):
         self.client.force_login(self.admin)

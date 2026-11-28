@@ -39,7 +39,6 @@ def _manager_event(request, org_slug, event_id):
 
 def _private_response(response):
     response['Cache-Control'] = 'private, no-store'
-    response['Referrer-Policy'] = 'no-referrer'
     response['X-Robots-Tag'] = 'noindex, nofollow'
     return response
 

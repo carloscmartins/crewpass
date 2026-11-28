@@ -54,7 +54,6 @@ def _render_operation(request, membership, event, **extra_context):
     }
     response = render(request, 'access_control/operation.html', context)
     response['Cache-Control'] = 'private, no-store'
-    response['Referrer-Policy'] = 'no-referrer'
     response['X-Robots-Tag'] = 'noindex, nofollow'
     return response
 
@@ -374,7 +373,6 @@ def operator_management(request, org_slug, event_id):
         },
     )
     response['Cache-Control'] = 'private, no-store'
-    response['Referrer-Policy'] = 'no-referrer'
     response['X-Robots-Tag'] = 'noindex, nofollow'
     return response
 
@@ -458,6 +456,5 @@ def movement_correction(request, org_slug, event_id, movement_id):
         },
     )
     response['Cache-Control'] = 'private, no-store'
-    response['Referrer-Policy'] = 'no-referrer'
     response['X-Robots-Tag'] = 'noindex, nofollow'
     return response
