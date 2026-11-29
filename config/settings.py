@@ -74,8 +74,6 @@ TEMPLATES = [
 WSGI_APPLICATION = 'config.wsgi.application'
 ASGI_APPLICATION = 'config.asgi.application'
 
-import os
-
 DATABASES = {
     'default': {
         'ENGINE': 'django.db.backends.sqlite3',
@@ -85,7 +83,17 @@ DATABASES = {
     },
 }
 
+# File cache is shared by all gunicorn workers on the same volume, unlike the in-memory default.
+CACHES = {
+    'default': {
+        'BACKEND': 'django.core.cache.backends.filebased.FileBasedCache',
+        'LOCATION': os.environ.get('DJANGO_CACHE_DIR', BASE_DIR / '.django_cache'),
+    },
+}
+
 AUTH_USER_MODEL = 'accounts.User'
+LOGIN_FAILURE_LIMIT = int(os.environ.get('DJANGO_LOGIN_FAILURE_LIMIT', '5'))
+LOGIN_FAILURE_WINDOW_SECONDS = int(os.environ.get('DJANGO_LOGIN_FAILURE_WINDOW_SECONDS', '900'))
 AUTH_PASSWORD_VALIDATORS = [
     {'NAME': 'django.contrib.auth.password_validation.UserAttributeSimilarityValidator'},
     {'NAME': 'django.contrib.auth.password_validation.MinimumLengthValidator'},
@@ -112,3 +120,9 @@ SECURE_SSL_REDIRECT = not DEBUG
 SECURE_REFERRER_POLICY = 'same-origin'
 SESSION_COOKIE_SECURE = not DEBUG
 CSRF_COOKIE_SECURE = not DEBUG
+# Start with a short HSTS window; raise it after HTTPS is confirmed stable in production.
+SECURE_HSTS_SECONDS = 0 if DEBUG else int(os.environ.get('DJANGO_SECURE_HSTS_SECONDS', '3600'))
+
+# config.middleware.LocalPreviewCsrfViewMiddleware subclasses CsrfViewMiddleware,
+# which the deploy check does not recognize.
+SILENCED_SYSTEM_CHECKS = ['security.W003']

@@ -29,7 +29,9 @@
         <h1 class="mt-3 text-3xl font-medium tracking-tight">Acesse sua conta</h1>
         <p class="mt-2 text-sm leading-6 text-muted">Entre com o e-mail associado à sua organização.</p>
 
-        {% if form.errors %}
+        {% if form.throttled %}
+          <div class="mt-6 border border-red-900 bg-red-950/40 px-4 py-3 text-sm text-red-200" role="alert">Muitas tentativas de acesso. Aguarde alguns minutos e tente novamente.</div>
+        {% elif form.errors %}
           <div class="mt-6 border border-red-900 bg-red-950/40 px-4 py-3 text-sm text-red-200" role="alert">E-mail ou senha inválidos. Confira os dados e tente novamente.</div>
         {% endif %}
 

@@ -7,3 +7,4 @@ node_modules/
 .env
 .coverage
 htmlcov/
+.django_cache/
