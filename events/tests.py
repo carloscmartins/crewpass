@@ -34,13 +34,93 @@ class EventManagementTests(TestCase):
     def test_manager_can_create_event(self):
         response = self.client.post(
             reverse('events:create', args=[self.organization.slug]),
-            self.event_data(),
+            self.event_data(status=Event.Status.FINISHED),
         )
 
         self.assertEqual(response.status_code, 302)
         event = Event.objects.get(name='Festival Crew')
         self.assertEqual(event.organization, self.organization)
         self.assertEqual(event.ends_at.day, 11)
+        self.assertEqual(event.status, Event.Status.PLANNING)
+
+    def test_editing_event_data_does_not_change_status(self):
+        event = Event.objects.create(
+            organization=self.organization,
+            name='Evento ativo',
+            location='Recife',
+            starts_at='2026-12-10T18:00:00-03:00',
+            ends_at='2026-12-11T02:00:00-03:00',
+            status=Event.Status.ACTIVE,
+        )
+
+        self.client.post(
+            reverse('events:edit', args=[self.organization.slug, event.pk]),
+            self.event_data(status=Event.Status.CANCELLED),
+        )
+
+        event.refresh_from_db()
+        self.assertEqual(event.name, 'Festival Crew')
+        self.assertEqual(event.status, Event.Status.ACTIVE)
+
+    def test_status_actions_require_confirmation_and_valid_transition(self):
+        event = Event.objects.create(
+            organization=self.organization,
+            name='Evento em preparação',
+            location='Recife',
+            starts_at='2026-12-10T18:00:00-03:00',
+            ends_at='2026-12-11T02:00:00-03:00',
+        )
+        activate_url = reverse('events:status', args=[self.organization.slug, event.pk, 'activate'])
+        finish_url = reverse('events:status', args=[self.organization.slug, event.pk, 'finish'])
+
+        confirmation = self.client.get(activate_url)
+        event.refresh_from_db()
+        self.assertContains(confirmation, 'Ativar evento')
+        self.assertEqual(event.status, Event.Status.PLANNING)
+
+        self.client.get(finish_url)
+        self.client.post(finish_url)
+        event.refresh_from_db()
+        self.assertEqual(event.status, Event.Status.PLANNING)
+
+        self.client.post(activate_url)
+        event.refresh_from_db()
+        self.assertEqual(event.status, Event.Status.ACTIVE)
+
+        self.client.post(finish_url)
+        event.refresh_from_db()
+        self.assertEqual(event.status, Event.Status.FINISHED)
+
+        self.client.post(reverse('events:status', args=[self.organization.slug, event.pk, 'reopen']))
+        event.refresh_from_db()
+        self.assertEqual(event.status, Event.Status.ACTIVE)
+
+        unknown = self.client.post(reverse('events:status', args=[self.organization.slug, event.pk, 'delete']))
+        self.assertEqual(unknown.status_code, 404)
+
+    def test_operator_cannot_change_event_status(self):
+        operator = User.objects.create_user(email='operator@example.com', password='secret-123')
+        OrganizationMembership.objects.create(
+            organization=self.organization,
+            user=operator,
+            role=OrganizationMembership.Role.OPERATOR,
+        )
+        event = Event.objects.create(
+            organization=self.organization,
+            name='Evento protegido',
+            location='Recife',
+            starts_at='2026-12-10T18:00:00-03:00',
+            ends_at='2026-12-11T02:00:00-03:00',
+        )
+        self.client.force_login(operator)
+
+        response = self.client.post(
+            reverse('events:status', args=[self.organization.slug, event.pk, 'activate'])
+        )
+
+        self.assertEqual(response.status_code, 403)
+        event.refresh_from_db()
+        self.assertEqual(event.status, Event.Status.PLANNING)
 
     def test_event_rejects_end_before_start(self):
         response = self.client.post(
@@ -111,7 +191,8 @@ class EventManagementTests(TestCase):
         self.assertRedirects(response, team_url)
         team = self.client.get(team_url)
         self.assertContains(team, reverse('staff:event_team_add', args=[self.organization.slug, event.pk]))
-        self.assertContains(team, 'A portaria abre quando o evento está ativo.')
+        self.assertContains(team, 'Ative para abrir a portaria')
+        self.assertContains(team, reverse('events:status', args=[self.organization.slug, event.pk, 'activate']))
         self.assertEqual(team.context['team_count'], 0)
         self.assertEqual(team.context['ready_count'], 0)
 
@@ -153,7 +234,7 @@ class EventManagementTests(TestCase):
 
         self.assertEqual(response.context['team_count'], 1)
         self.assertEqual(response.context['ready_count'], 1)
-        self.assertContains(response, '1 na equipe · 1 com credencial ativa')
+        self.assertContains(response, '1 na equipe · 1 com pulseira ativa')
         self.assertContains(
             response,
             reverse('access_control:operation', args=[self.organization.slug, event.pk]),

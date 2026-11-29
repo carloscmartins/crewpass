@@ -1,0 +1,25 @@
+<div class="mt-3 pb-4">
+  <div class="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm">
+    <span class="inline-flex border px-2.5 py-1 text-[11px] font-medium uppercase tracking-wider {% if event.status == 'ACTIVE' %}border-emerald-900 text-emerald-300{% elif event.status == 'CANCELLED' %}border-red-900 text-red-300{% else %}border-line text-muted{% endif %}">{{ event.get_status_display }}</span>
+    {% for action in actions %}
+      <a class="font-medium underline underline-offset-4 {% if action.danger %}text-red-300{% else %}text-brand{% endif %}" href="{{ action.url }}">{{ action.label }}</a>
+    {% endfor %}
+    {% if event.is_editable %}<a class="text-muted underline underline-offset-4" href="{{ edit_url }}">Editar dados do evento</a>{% endif %}
+  </div>
+  {% if show_steps %}
+    <ol class="event-steps mt-3" aria-label="Preparação do evento">
+      {% for step in steps %}
+        <li data-state="{{ step.state }}">
+          <a class="block" href="{{ step.url }}" {% if step.state == 'current' %}aria-current="step"{% endif %}>
+            <span class="flex items-center gap-2 font-medium">
+              <span aria-hidden="true" class="{% if step.done %}text-emerald-300{% elif step.state == 'current' %}text-brand{% else %}text-muted{% endif %}">{% if step.done %}✓{% else %}{{ forloop.counter }}{% endif %}</span>
+              {{ step.label }}
+              {% if step.done %}<span class="sr-only">(concluído)</span>{% endif %}
+            </span>
+            <span class="mt-0.5 block text-xs text-muted">{{ step.detail }}</span>
+          </a>
+        </li>
+      {% endfor %}
+    </ol>
+  {% endif %}
+</div>

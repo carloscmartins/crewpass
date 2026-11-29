@@ -87,21 +87,23 @@ class StaffManagementTests(TestCase):
         person.save(update_fields=['team_category', 'staff_role', 'updated_at'])
 
         response = self.client.post(
-            reverse('staff:assignment_create', args=[self.organization.slug]),
-            {
-                'event': event.pk,
-                'staff_member': person.pk,
-                'company': '',
-                'status': EventAssignment.Status.ACTIVE,
-                'notes': 'Turno da noite',
-            },
+            reverse('staff:event_team_add', args=[self.organization.slug, event.pk]),
+            {'person': person.pk},
         )
 
         self.assertEqual(response.status_code, 302)
         assignment = EventAssignment.objects.get()
         self.assertEqual(assignment.organization, self.organization)
-        self.assertEqual(assignment.notes, 'Turno da noite')
         self.assertEqual(assignment.staff_member.staff_role, role)
+
+        response = self.client.post(
+            reverse('staff:assignment_edit', args=[self.organization.slug, assignment.pk]),
+            {'status': EventAssignment.Status.ACTIVE, 'notes': 'Turno da noite', 'shift': ''},
+        )
+
+        self.assertEqual(response.status_code, 302)
+        assignment.refresh_from_db()
+        self.assertEqual(assignment.notes, 'Turno da noite')
 
     def test_manager_can_register_professional_with_event_category_and_function_in_one_form(self):
         event = self.event()
@@ -213,15 +215,8 @@ class StaffManagementTests(TestCase):
         self.assertRedirects(create_response, category_edit_url)
         category_list_url = reverse('staff:category_list', args=[self.organization.slug])
         category_list = self.client.get(category_list_url)
-        self.assertContains(category_list, 'Adicionar função')
-        self.assertContains(category_list, 'Ambulância')
-        self.assertRedirects(
-            self.client.get(
-                reverse('staff:category_function_manage', args=[self.organization.slug]),
-                {'category_id': category.pk},
-            ),
-            category_edit_url,
-        )
+        self.assertContains(category_list, 'Editar categoria e funções')
+        self.assertContains(category_list, category_edit_url)
 
         response = self.client.post(
             category_edit_url,
@@ -364,29 +359,28 @@ class StaffManagementTests(TestCase):
             starts_at='20:00',
             ends_at='08:00',
         )
-        shifts_url = reverse(
-            'staff:assignment_shifts',
-            args=[self.organization.slug, assignment.pk],
-        )
+        edit_url = reverse('staff:assignment_edit', args=[self.organization.slug, assignment.pk])
+        team_url = reverse('credentials:list', args=[self.organization.slug, event.pk])
 
         response = self.client.post(
-            shifts_url,
-            {
-                'shift': shift_catalog.pk,
-            },
+            edit_url,
+            {'status': EventAssignment.Status.ACTIVE, 'notes': '', 'shift': shift_catalog.pk},
         )
 
-        self.assertRedirects(response, shifts_url)
+        self.assertRedirects(response, f'{team_url}#person-{assignment.pk}')
         assignment_shift = EventAssignmentShift.objects.get(event_assignment=assignment)
         self.assertEqual(assignment_shift.created_by, self.user)
         self.assertEqual(assignment_shift.shift, shift_catalog)
         self.assertTrue(assignment_shift.ends_next_day)
-        self.assertContains(self.client.get(shifts_url), 'Até o dia seguinte')
-        self.assertContains(self.client.get(shifts_url), 'Turno noturno')
-
-        assignment_list_url = reverse('staff:assignment_list', args=[self.organization.slug])
-        assignments = self.client.get(assignment_list_url, {'event': event.pk})
-        self.assertContains(assignments, 'Gerenciar turno')
+        team = self.client.get(team_url)
+        self.assertContains(team, 'Turno noturno')
+        self.assertContains(team, '20:00–08:00 (+1 dia)')
+        self.assertContains(team, edit_url)
+        self.assertRedirects(
+            self.client.get(reverse('staff:assignment_shifts', args=[self.organization.slug, assignment.pk])),
+            edit_url,
+            fetch_redirect_response=False,
+        )
 
     def test_assignment_allows_only_one_shift(self):
         event = self.event()
@@ -408,39 +402,59 @@ class StaffManagementTests(TestCase):
             event=event,
             staff_member=person,
         )
-        shifts_url = reverse(
-            'staff:assignment_shifts',
-            args=[self.organization.slug, assignment.pk],
-        )
-        shift_catalog = Shift.objects.create(
+        edit_url = reverse('staff:assignment_edit', args=[self.organization.slug, assignment.pk])
+        day_shift = Shift.objects.create(
             organization=self.organization,
             name='Turno diurno',
             starts_at='08:00',
             ends_at='20:00',
         )
-        response = self.client.post(
-            shifts_url,
-            {
-                'shift': shift_catalog.pk,
-            },
-        )
-        self.assertRedirects(response, shifts_url)
-        self.assertEqual(EventAssignmentShift.objects.filter(event_assignment=assignment).count(), 1)
-
-        duplicate_shift = Shift.objects.create(
+        night_shift = Shift.objects.create(
             organization=self.organization,
             name='Turno noturno',
             starts_at='20:00',
             ends_at='08:00',
         )
-        duplicate = self.client.post(
-            shifts_url,
-            {
-                'shift': duplicate_shift.pk,
-            },
+        for shift in (day_shift, night_shift):
+            response = self.client.post(
+                edit_url,
+                {'status': EventAssignment.Status.ACTIVE, 'notes': '', 'shift': shift.pk},
+            )
+            self.assertEqual(response.status_code, 302)
+
+        scheduled = EventAssignmentShift.objects.get(event_assignment=assignment)
+        self.assertEqual(scheduled.shift, night_shift)
+        self.assertEqual(scheduled.updated_by, self.user)
+
+        self.client.post(edit_url, {'status': EventAssignment.Status.ACTIVE, 'notes': '', 'shift': ''})
+        self.assertFalse(EventAssignmentShift.objects.filter(event_assignment=assignment).exists())
+
+    def test_finished_event_team_is_read_only(self):
+        event = self.event()
+        event.status = Event.Status.FINISHED
+        event.save(update_fields=['status'])
+        person = StaffMember.objects.create(organization=self.organization, full_name='Pessoa encerrada')
+        assignment = EventAssignment.objects.create(
+            organization=self.organization,
+            event=event,
+            staff_member=person,
         )
-        self.assertEqual(duplicate.status_code, 200)
-        self.assertContains(duplicate, 'Turno cadastrado')
+        newcomer = StaffMember.objects.create(organization=self.organization, full_name='Nova')
+
+        edit = self.client.post(
+            reverse('staff:assignment_edit', args=[self.organization.slug, assignment.pk]),
+            {'status': EventAssignment.Status.CANCELLED, 'notes': 'x', 'shift': ''},
+        )
+        add = self.client.post(
+            reverse('staff:event_team_add', args=[self.organization.slug, event.pk]),
+            {'person': newcomer.pk},
+        )
+
+        self.assertEqual(edit.status_code, 302)
+        assignment.refresh_from_db()
+        self.assertEqual(assignment.status, EventAssignment.Status.ACTIVE)
+        self.assertEqual(add.status_code, 302)
+        self.assertEqual(event.assignments.count(), 1)
 
     def test_shift_schedule_is_scoped_to_the_assignment_organization(self):
         other_organization = Organization.objects.create(name='Organização B')
@@ -465,10 +479,7 @@ class StaffManagementTests(TestCase):
         )
 
         response = self.client.get(
-            reverse(
-                'staff:assignment_shifts',
-                args=[self.organization.slug, assignment.pk],
-            )
+            reverse('staff:assignment_edit', args=[self.organization.slug, assignment.pk])
         )
 
         self.assertEqual(response.status_code, 404)
@@ -511,10 +522,15 @@ class StaffManagementTests(TestCase):
             'Já existe um profissional com este CPF nesta organização.',
         )
 
-    def test_assignment_list_ignores_invalid_filter_values(self):
-        response = self.client.get(
-            reverse('staff:assignment_list', args=[self.organization.slug]),
-            {'event': 'not-an-id', 'company': '-1', 'category': '999999'},
-        )
+    def test_legacy_assignment_list_redirects_into_the_event(self):
+        event = self.event()
+        list_url = reverse('staff:assignment_list', args=[self.organization.slug])
 
-        self.assertEqual(response.status_code, 200)
+        self.assertRedirects(
+            self.client.get(list_url, {'event': 'not-an-id'}),
+            reverse('events:list', args=[self.organization.slug]),
+        )
+        self.assertRedirects(
+            self.client.get(list_url, {'event': event.pk}),
+            reverse('credentials:list', args=[self.organization.slug, event.pk]),
+        )

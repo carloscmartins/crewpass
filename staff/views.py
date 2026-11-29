@@ -12,8 +12,8 @@ from organizations.access import get_membership, require_manager
 
 from .forms import (
     CompanyForm,
+    EventAssignmentEditForm,
     EventAssignmentForm,
-    EventAssignmentShiftForm,
     ShiftForm,
     StaffMemberForm,
     StaffRoleFormSet,
@@ -28,6 +28,9 @@ from .models import (
     StaffRole,
     TeamCategory,
 )
+
+
+READ_ONLY_MESSAGE = 'O evento não está em preparação ou operação; a equipe está somente para consulta.'
 
 
 def _common_context(membership):
@@ -114,6 +117,7 @@ def company_list(request, org_slug):
         'staff:company_create',
         query,
         active,
+        extra_context={'search_placeholder': 'Nome ou contato', 'create_label': 'Nova empresa'},
     )
 
 
@@ -150,7 +154,9 @@ def _company_form(request, membership, instance=None):
 def staff_list(request, org_slug):
     membership = get_membership(request, org_slug)
     require_manager(membership)
-    people = StaffMember.objects.filter(organization=membership.organization)
+    people = StaffMember.objects.filter(organization=membership.organization).select_related(
+        'company', 'team_category', 'staff_role'
+    )
     query = request.GET.get('q', '').strip()
     active = request.GET.get('active', '')
     if query:
@@ -164,7 +170,13 @@ def staff_list(request, org_slug):
     rows = [
         {
             'name': person.full_name,
-            'subtitle': person.email or person.phone or 'Sem contato informado',
+            'subtitle': ' · '.join(
+                part for part in (
+                    str(person.company) if person.company else '',
+                    person.team_category.name if person.team_category else '',
+                    person.staff_role.name if person.staff_role else '',
+                ) if part
+            ) or 'Sem empresa ou função definida',
             'status': 'Ativo' if person.is_active else 'Inativo',
             'active': person.is_active,
             'edit_url': reverse('staff:person_edit', args=[org_slug, person.pk]),
@@ -174,12 +186,13 @@ def staff_list(request, org_slug):
     return _directory_response(
         request,
         membership,
-        'Profissionais',
-        'Cadastros reutilizáveis da equipe operacional.',
+        'Cadastro de pessoas',
+        'Cadastro permanente de cada pessoa, reaproveitado em todos os eventos.',
         rows,
         'staff:person_create',
         query,
         active,
+        extra_context={'search_placeholder': 'Nome, e-mail ou telefone', 'create_label': 'Nova pessoa'},
     )
 
 
@@ -205,8 +218,12 @@ def _person_form(request, membership, instance=None):
         membership,
         StaffMemberForm,
         instance,
-        title='Editar profissional' if instance else 'Novo profissional',
-        description='Use somente os dados necessários para a operação; o CPF é opcional. Empresa, categoria e função são definidos ao associar este profissional a um evento.',
+        title='Editar pessoa' if instance else 'Nova pessoa',
+        description=(
+            'Cadastro permanente, reaproveitado em todos os eventos. Use somente os dados '
+            'necessários para a operação; o CPF é opcional. Empresa, categoria e função são '
+            'usadas quando a pessoa entra na equipe de um evento.'
+        ),
         cancel_url=reverse('staff:person_list', args=[organization.slug]),
         success_url=reverse('staff:person_list', args=[organization.slug]),
         dependent_role_field=True,
@@ -240,23 +257,6 @@ def category_edit(request, org_slug, pk):
     require_manager(membership)
     category = get_object_or_404(TeamCategory, organization=membership.organization, pk=pk)
     return _category_form(request, membership, category)
-
-
-@login_required
-def category_function_manage(request, org_slug):
-    membership = get_membership(request, org_slug)
-    require_manager(membership)
-    category_id = request.GET.get('category_id', '')
-    if not category_id.isdigit():
-        messages.error(request, 'Selecione a categoria para gerenciar as funções.')
-        return redirect('staff:category_list', org_slug=org_slug)
-    category = get_object_or_404(
-        TeamCategory,
-        organization=membership.organization,
-        pk=category_id,
-        is_active=True,
-    )
-    return redirect('staff:category_edit', org_slug=org_slug, pk=category.pk)
 
 
 def _category_form(request, membership, instance=None):
@@ -364,26 +364,12 @@ def _catalog_list(request, membership, model, title, create_url_name, edit_url_n
         request,
         membership,
         title,
-        f'{title} reutilizáveis nos eventos da organização.',
+        'Cada categoria reúne suas funções e é reutilizada em todos os eventos.',
         rows,
         create_url_name,
         query,
         active,
-        extra_context=(
-            {
-                'is_category_directory': True,
-                'function_parent_categories': TeamCategory.objects.filter(
-                    organization=membership.organization,
-                    is_active=True,
-                ),
-                'manage_functions_url': reverse(
-                    'staff:category_function_manage',
-                    args=[membership.organization.slug],
-                ),
-            }
-            if model is TeamCategory
-            else None
-        ),
+        extra_context={'search_placeholder': 'Nome da categoria', 'create_label': 'Nova categoria'},
     )
 
 
@@ -428,67 +414,32 @@ def _directory_response(
     )
 
 
+def _org_event_or_none(organization, event_id):
+    if not str(event_id).isdigit():
+        return None
+    return Event.objects.filter(organization=organization, pk=event_id).first()
+
+
 @login_required
 def assignment_list(request, org_slug):
+    """Legacy organization-wide team list; the team now lives inside each event."""
     membership = get_membership(request, org_slug)
     require_manager(membership)
-    organization = membership.organization
-    assignments = EventAssignment.objects.filter(organization=organization).select_related(
-        'event', 'staff_member', 'company'
-    ).prefetch_related('scheduled_shifts')
-    query = request.GET.get('q', '').strip()
-    event_id = request.GET.get('event', '')
-    company_id = request.GET.get('company', '')
-    category_id = request.GET.get('category', '')
-    role_id = request.GET.get('role', '')
-    if query:
-        assignments = assignments.filter(
-            Q(staff_member__full_name__icontains=query) | Q(event__name__icontains=query)
-        )
-    for field, value, model in (
-        ('event_id', event_id, Event),
-        ('company_id', company_id, Company),
-        ('team_category_id', category_id, TeamCategory),
-        ('staff_role_id', role_id, StaffRole),
-    ):
-        if value.isdigit():
-            selected_id = int(value)
-            if model.objects.filter(organization=organization, pk=selected_id).exists():
-                assignments = assignments.filter(**{field: selected_id})
-    return render(
-        request,
-        'staff/assignment_list.html',
-        {
-            **_common_context(membership),
-            'assignments': assignments,
-            'query': query,
-            'event_id': event_id,
-            'company_id': company_id,
-            'category_id': category_id,
-            'role_id': role_id,
-            'events': Event.objects.filter(organization=organization),
-            'companies': Company.objects.filter(organization=organization),
-            'categories': TeamCategory.objects.filter(organization=organization),
-            'roles': StaffRole.objects.filter(
-                organization=organization,
-                team_category__isnull=False,
-            ).select_related('team_category').order_by('team_category__name', 'name'),
-        },
-    )
+    event = _org_event_or_none(membership.organization, request.GET.get('event', ''))
+    if event:
+        return redirect('credentials:list', org_slug=org_slug, event_id=event.pk)
+    return redirect('events:list', org_slug=org_slug)
 
 
 @login_required
 def assignment_create(request, org_slug):
+    """Legacy entry point; people are added from the event team page."""
     membership = get_membership(request, org_slug)
     require_manager(membership)
-    initial = {}
-    event_id = request.GET.get('event', '')
-    if event_id.isdigit() and Event.objects.filter(
-        organization=membership.organization,
-        pk=event_id,
-    ).exclude(status=Event.Status.CANCELLED).exists():
-        initial['event'] = event_id
-    return _assignment_form(request, membership, None, initial)
+    event = _org_event_or_none(membership.organization, request.GET.get('event', ''))
+    if event:
+        return redirect('staff:event_team_add', org_slug=org_slug, event_id=event.pk)
+    return redirect('events:list', org_slug=org_slug)
 
 
 @login_required
@@ -496,7 +447,10 @@ def event_team_add(request, org_slug, event_id):
     membership = get_membership(request, org_slug)
     require_manager(membership)
     org = membership.organization
-    event = get_object_or_404(Event.objects.exclude(status=Event.Status.CANCELLED), organization=org, pk=event_id)
+    event = get_object_or_404(Event, organization=org, pk=event_id)
+    if not event.is_editable:
+        messages.error(request, 'O evento não está em preparação ou operação; a equipe está somente para consulta.')
+        return redirect('credentials:list', org_slug=org_slug, event_id=event.pk)
     people = StaffMember.objects.filter(organization=org, is_active=True).select_related('company')
     people = people.filter(Q(company__isnull=True) | Q(company__organization=org))
     query = request.GET.get('q', '').strip()
@@ -525,11 +479,10 @@ def event_team_add(request, org_slug, event_id):
 def assignment_person_create(request, org_slug, event_id):
     membership = get_membership(request, org_slug)
     require_manager(membership)
-    event = get_object_or_404(
-        Event.objects.exclude(status=Event.Status.CANCELLED),
-        organization=membership.organization,
-        pk=event_id,
-    )
+    event = get_object_or_404(Event, organization=membership.organization, pk=event_id)
+    if not event.is_editable:
+        messages.error(request, 'O evento não está em preparação ou operação; a equipe está somente para consulta.')
+        return redirect('credentials:list', org_slug=org_slug, event_id=event.pk)
     person_form = StaffMemberForm(
         request.POST if request.method == 'POST' else None,
         organization=membership.organization,
@@ -596,132 +549,72 @@ def assignment_person_create(request, org_slug, event_id):
 def assignment_edit(request, org_slug, pk):
     membership = get_membership(request, org_slug)
     require_manager(membership)
+    organization = membership.organization
     assignment = get_object_or_404(
-        EventAssignment,
-        organization=membership.organization,
+        EventAssignment.objects.select_related('event', 'staff_member'),
+        organization=organization,
+        event__organization=organization,
         pk=pk,
     )
-    return _assignment_form(request, membership, assignment)
+    event = assignment.event
+    team_url = reverse('credentials:list', args=[org_slug, event.pk], fragment=f'person-{assignment.pk}')
+    if not event.is_editable:
+        messages.error(request, READ_ONLY_MESSAGE)
+        return redirect(team_url)
+
+    current_shift = assignment.scheduled_shifts.select_related('shift').first()
+    form = EventAssignmentEditForm(
+        request.POST if request.method == 'POST' else None,
+        instance=assignment,
+        organization=organization,
+        initial={'shift': current_shift.shift_id if current_shift else None},
+    )
+    if request.method == 'POST' and form.is_valid():
+        shift = form.cleaned_data.get('shift')
+        with transaction.atomic():
+            form.save()
+            if shift is None:
+                assignment.scheduled_shifts.all().delete()
+            elif current_shift is None:
+                EventAssignmentShift.objects.create(
+                    event_assignment=assignment,
+                    shift=shift,
+                    created_by=request.user,
+                )
+            elif current_shift.shift_id != shift.pk:
+                current_shift.shift = shift
+                current_shift.updated_by = request.user
+                current_shift.save(update_fields=['shift', 'updated_by', 'updated_at'])
+        messages.success(request, f'Participação de {assignment.staff_member.full_name} atualizada.')
+        return redirect(team_url)
+
+    return render(
+        request,
+        'crud/form.html',
+        {
+            **_common_context(membership),
+            'event': event,
+            'form': form,
+            'page_title': f'Participação de {assignment.staff_member.full_name}',
+            'page_description': (
+                f'Situação, turno previsto e observações em {event.name}. '
+                'O cadastro da pessoa não é alterado aqui.'
+            ),
+            'cancel_url': team_url,
+            'shift_catalog_url': reverse('staff:shift_list', args=[org_slug]),
+        },
+    )
 
 
 @login_required
 def assignment_shifts(request, org_slug, assignment_id):
-    membership = get_membership(request, org_slug)
-    require_manager(membership)
-    assignment = get_object_or_404(
-        EventAssignment.objects.select_related('event', 'staff_member'),
-        organization=membership.organization,
-        event__organization=membership.organization,
-        pk=assignment_id,
-    )
-    can_manage_shifts = (
-        assignment.status == EventAssignment.Status.ACTIVE
-        and assignment.event.status in (Event.Status.PLANNING, Event.Status.ACTIVE)
-    )
-    form = EventAssignmentShiftForm(
-        request.POST if request.method == 'POST' and can_manage_shifts else None,
-        event_assignment=assignment,
-    )
-    if request.method == 'POST' and can_manage_shifts and form.is_valid():
-        shift = form.save(commit=False)
-        shift.event_assignment = assignment
-        shift.created_by = request.user
-        try:
-            with transaction.atomic():
-                shift.save()
-        except IntegrityError:
-            form.add_error(
-                None,
-                'Já existe um turno cadastrado para esta participação. Edite o turno existente.',
-            )
-        else:
-            messages.success(request, 'Turno salvo para esta participação.')
-            return redirect(
-                'staff:assignment_shifts',
-                org_slug=org_slug,
-                assignment_id=assignment.pk,
-            )
-
-    shifts = assignment.scheduled_shifts.all()
-    return render(
-        request,
-        'staff/assignment_shifts.html',
-        {
-            **_common_context(membership),
-            'assignment': assignment,
-            'shifts': shifts,
-            'form': form,
-            'can_manage_shifts': can_manage_shifts,
-            'assignment_list_url': (
-                f"{reverse('staff:assignment_list', args=[org_slug])}?event={assignment.event_id}"
-            ),
-        },
-    )
+    """Legacy shift page; the shift is now edited with the participation."""
+    return redirect('staff:assignment_edit', org_slug=org_slug, pk=assignment_id)
 
 
 @login_required
 def assignment_shift_edit(request, org_slug, assignment_id, shift_id):
-    membership = get_membership(request, org_slug)
-    require_manager(membership)
-    assignment = get_object_or_404(
-        EventAssignment.objects.select_related('event', 'staff_member'),
-        organization=membership.organization,
-        event__organization=membership.organization,
-        pk=assignment_id,
-    )
-    shift = get_object_or_404(
-        EventAssignmentShift,
-        event_assignment=assignment,
-        pk=shift_id,
-    )
-    can_manage_shifts = (
-        assignment.status == EventAssignment.Status.ACTIVE
-        and assignment.event.status in (Event.Status.PLANNING, Event.Status.ACTIVE)
-    )
-    form = EventAssignmentShiftForm(
-        request.POST if request.method == 'POST' and can_manage_shifts else None,
-        instance=shift,
-        event_assignment=assignment,
-    )
-    if request.method == 'POST' and can_manage_shifts and form.is_valid():
-        updated_shift = form.save(commit=False)
-        updated_shift.updated_by = request.user
-        try:
-            with transaction.atomic():
-                updated_shift.save()
-        except IntegrityError:
-            form.add_error(
-                None,
-                'Já existe um turno cadastrado para esta participação. Edite o turno existente.',
-            )
-        else:
-            messages.success(request, 'Turno atualizado para esta participação.')
-            return redirect(
-                'staff:assignment_shifts',
-                org_slug=org_slug,
-                assignment_id=assignment.pk,
-            )
-
-    shifts = assignment.scheduled_shifts.all()
-    return render(
-        request,
-        'staff/assignment_shifts.html',
-        {
-            **_common_context(membership),
-            'assignment': assignment,
-            'shifts': shifts,
-            'form': form,
-            'editing_shift': shift,
-            'can_manage_shifts': can_manage_shifts,
-            'assignment_list_url': (
-                f"{reverse('staff:assignment_list', args=[org_slug])}?event={assignment.event_id}"
-            ),
-            'cancel_edit_url': reverse(
-                'staff:assignment_shifts',
-                args=[org_slug, assignment.pk],
-            ),
-        },
-    )
+    return redirect('staff:assignment_edit', org_slug=org_slug, pk=assignment_id)
 
 
 @login_required
@@ -767,62 +660,4 @@ def _shift_form(request, membership, instance, organization):
         description='Cadastre um turno reutilizável para a organização. Depois, vincule-o a uma participação.',
         cancel_url=reverse('staff:shift_list', args=[organization.slug]),
         success_url=reverse('staff:shift_list', args=[organization.slug]),
-    )
-
-
-def _assignment_form(request, membership, instance, initial=None):
-    organization = membership.organization
-    event_id = instance.event_id if instance else (initial or {}).get('event')
-    if request.method == 'POST' and request.POST.get('event', '').isdigit():
-        event_id = request.POST['event']
-    success_url = reverse('staff:assignment_list', args=[organization.slug])
-    if event_id and str(event_id).isdigit():
-        success_url = f'{success_url}?event={event_id}'
-    form = EventAssignmentForm(
-        request.POST if request.method == 'POST' else None,
-        instance=instance,
-        organization=membership.organization,
-        initial=initial,
-    )
-    if request.method == 'POST' and form.is_valid():
-        assignment = form.save(commit=False)
-        assignment.organization = membership.organization
-        if instance is None:
-            assignment.event = Event.objects.get(pk=form.cleaned_data['event'].pk)
-            assignment.staff_member = form.cleaned_data['staff_member']
-        if not instance or not instance.pk:
-            assignment.status = EventAssignment.Status.ACTIVE
-        shift = form.cleaned_data.get('shift')
-        try:
-            with transaction.atomic():
-                assignment.save()
-                if shift:
-                    EventAssignmentShift.objects.update_or_create(
-                        event_assignment=assignment,
-                        defaults={
-                            'shift': shift,
-                            'created_by': request.user,
-                        },
-                    )
-        except IntegrityError:
-            form.add_error(None, 'Não foi possível salvar. Verifique os dados.')
-        else:
-            messages.success(request, 'Participação salva com sucesso.')
-            return redirect(success_url)
-
-    return render(
-        request,
-        'crud/form.html',
-        {
-            **_common_context(membership),
-            'form': form,
-            'page_title': 'Editar participação' if instance else 'Associar profissional a evento',
-            'page_description': (
-                'Empresa, equipe e função são definidas para esta participação. '
-                'Selecione um turno cadastrado ou cadastre um novo.'
-            ),
-            'cancel_url': reverse('staff:assignment_list', args=[organization.slug]),
-            'dependent_role_field': True,
-            'shift_catalog_url': reverse('staff:shift_list', args=[organization.slug]),
-        },
     )

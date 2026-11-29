@@ -6,6 +6,9 @@
     </a>
     {% if request.user.is_authenticated %}
       <div class="flex items-center gap-3 sm:gap-5">
+        {% if organization and membership.role == 'ADMIN' or organization and membership.role == 'SUPERVISOR' %}
+          <a class="inline-flex min-h-10 items-center bg-brand px-3 text-sm font-semibold text-black transition hover:bg-brand-strong sm:px-4" href="{% url 'staff:person_create' organization.slug %}">+ Pessoa</a>
+        {% endif %}
         <span class="hidden text-sm text-muted sm:inline">{{ request.user.get_short_name }}</span>
         <form method="post" action="{% url 'accounts:logout' %}">
           {% csrf_token %}
@@ -14,10 +17,27 @@
       </div>
     {% endif %}
   </div>
-  {% if messages %}
+  {% if request.user.is_authenticated and organization %}
+    {% with current=request.resolver_match.url_name namespace=request.resolver_match.namespace %}
+    <nav class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8" aria-label="Navegação principal">
+      <div class="main-nav">
+        {% if membership.role == 'ADMIN' or membership.role == 'SUPERVISOR' %}
+          <a href="{% url 'events:list' organization.slug %}" {% if namespace == 'events' or namespace == 'credentials' or namespace == 'reports' or namespace == 'access_control' or current == 'event_team_add' or current == 'assignment_person_create' or current == 'assignment_edit' %}aria-current="page"{% endif %}>Eventos</a>
+          <a href="{% url 'staff:person_list' organization.slug %}" {% if current == 'person_list' or current == 'person_create' or current == 'person_edit' %}aria-current="page"{% endif %}>Pessoas</a>
+          <a href="{% url 'staff:company_list' organization.slug %}" {% if current == 'company_list' or current == 'company_create' or current == 'company_edit' %}aria-current="page"{% endif %}>Empresas</a>
+          <a href="{% url 'staff:category_list' organization.slug %}" {% if current == 'category_list' or current == 'category_create' or current == 'category_edit' %}aria-current="page"{% endif %}>Categorias</a>
+          <a href="{% url 'staff:shift_list' organization.slug %}" {% if current == 'shift_list' or current == 'shift_create' or current == 'shift_edit' %}aria-current="page"{% endif %}>Turnos</a>
+        {% elif membership.role == 'OPERATOR' %}
+          <a href="{% url 'access_control:event_list' organization.slug %}" aria-current="page">Meus eventos</a>
+        {% endif %}
+      </div>
+    </nav>
+    {% endwith %}
+  {% endif %}
+  {% if messages and not inline_messages %}
     <div class="mx-auto max-w-7xl px-4 pb-3 sm:px-6 lg:px-8" aria-live="polite">
       {% for message in messages %}
-        <p class="border border-brand/30 bg-brand/10 px-4 py-3 text-sm text-brand" role="status">{{ message }}</p>
+        <p class="{% include 'components/message_class.html' %}" role="{% if message.level_tag == 'error' %}alert{% else %}status{% endif %}">{{ message }}</p>
       {% endfor %}
     </div>
   {% endif %}

@@ -9,7 +9,6 @@ from events.models import Event
 from .models import (
     Company,
     EventAssignment,
-    EventAssignmentShift,
     Shift,
     StaffMember,
     StaffRole,
@@ -314,6 +313,33 @@ class EventAssignmentForm(OrganizationModelForm):
                 self.fields.pop(field_name)
 
 
+class EventAssignmentEditForm(OrganizationModelForm):
+    shift = forms.ModelChoiceField(
+        label='Turno previsto',
+        queryset=Shift.objects.none(),
+        required=False,
+        empty_label='Sem turno previsto',
+    )
+
+    class Meta:
+        model = EventAssignment
+        fields = ('status', 'notes')
+        widgets = {
+            'notes': forms.Textarea(attrs={'rows': 3}),
+        }
+
+    def __init__(self, *args, organization, **kwargs):
+        super().__init__(*args, organization=organization, **kwargs)
+        self.fields['shift'].queryset = Shift.objects.filter(
+            organization=organization,
+            is_active=True,
+        ).order_by('name')
+        self.fields['shift'].widget.attrs.setdefault('class', CONTROL)
+        self.fields['status'].help_text = (
+            'Uma participação cancelada deixa de aparecer na portaria; o histórico é preservado.'
+        )
+
+
 class EventAssociationForm(forms.Form):
     event = forms.ModelChoiceField(
         label='Evento',
@@ -356,24 +382,3 @@ class ShiftForm(forms.ModelForm):
         if starts_at and ends_at and starts_at == ends_at:
             raise forms.ValidationError('O início e o término do turno devem ser diferentes.')
         return cleaned_data
-
-
-class EventAssignmentShiftForm(forms.ModelForm):
-    class Meta:
-        model = EventAssignmentShift
-        fields = ('shift',)
-        widgets = {
-            'shift': forms.Select(attrs={'class': CONTROL}),
-        }
-
-    def __init__(self, *args, event_assignment, **kwargs):
-        self.event_assignment = event_assignment
-        super().__init__(*args, **kwargs)
-        self.fields['shift'].queryset = Shift.objects.filter(
-            organization=event_assignment.organization,
-            is_active=True,
-        ).order_by('name')
-        self.fields['shift'].empty_label = 'Selecione um turno'
-        self.fields['shift'].required = True
-        for field in self.fields.values():
-            field.widget.attrs.setdefault('class', CONTROL)

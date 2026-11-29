@@ -950,17 +950,17 @@ A ordem abaixo é uma proposta inicial e poderá ser ajustada conforme a valida�
 - [ ] Testar fluxos de turno noturno, múltiplos dias, ausência de checkout, substituição/dobra e correções.
 - [ ] Validar em celulares/tablets reais, com múltiplos operadores, permissões e isolamento entre organizações.
 
-Itens de jornada propostos em 28/11/2026, a partir da revisão de UX e do feedback da cliente (seção 21); dependem de autorização antes da implementação:
+Itens de jornada da revisão de UX e do feedback da cliente (seção 21), autorizados e implementados em 28/11/2026:
 
-- [ ] Menu fixo com Eventos, Pessoas, Empresas e Categorias, e atalho **+ Pessoa** sempre visível.
-- [ ] Remover caminhos duplicados: associação e turno ficam somente dentro do evento (**Equipe do evento**); a lista geral de participações e a página órfã de relatórios saem ou viram filtro.
-- [ ] Padronizar termos: **Cadastro de pessoas** (permanente) e **Equipe do evento** (participação).
-- [ ] Tela de substituição de credencial explicando que a pessoa e o histórico são mantidos e o QR anterior deixa de valer; histórico de credenciais visível na linha da pessoa.
-- [ ] Faixa de etapas do evento (equipe → pulseiras → operadores → ativar) e ações explícitas **Ativar evento** e **Encerrar evento**; novo evento sempre começa em planejamento.
-- [ ] Evento encerrado em modo somente leitura.
-- [ ] Turno visível e editável na linha da pessoa em **Equipe do evento**.
-- [ ] Portaria: sucesso e erro com cores distintas, entrada e saída visualmente diferentes, contador de presentes e modo fila (câmera reaberta automaticamente), mantendo a confirmação explícita.
-- [ ] Correções de texto: ajuda do cadastro de profissional, busca de categorias e navegação duplicada no acompanhamento.
+- [x] Menu fixo com Eventos, Pessoas, Empresas e Categorias, e atalho **+ Pessoa** sempre visível.
+- [x] Remover caminhos duplicados: associação e turno ficam somente dentro do evento (**Equipe do evento**); a lista geral de participações e a página órfã de relatórios saem ou viram filtro.
+- [x] Padronizar termos: **Cadastro de pessoas** (permanente) e **Equipe do evento** (participação).
+- [x] Tela de substituição de credencial explicando que a pessoa e o histórico são mantidos e o QR anterior deixa de valer; histórico de credenciais visível na linha da pessoa.
+- [x] Faixa de etapas do evento (equipe → pulseiras → operadores → ativar) e ações explícitas **Ativar evento** e **Encerrar evento**; novo evento sempre começa em planejamento.
+- [x] Evento encerrado em modo somente leitura.
+- [x] Turno visível e editável na linha da pessoa em **Equipe do evento**.
+- [x] Portaria: sucesso e erro com cores distintas, entrada e saída visualmente diferentes, contador de presentes e modo fila (câmera reaberta automaticamente), mantendo a confirmação explícita.
+- [x] Correções de texto: ajuda do cadastro de profissional, busca de categorias e navegação duplicada no acompanhamento.
 
 **Critério de conclusão:** um gestor consegue preparar um evento sem depender de orientação externa; a equipe consegue operar e consultar permanências por data/turno, mantendo histórico, isolamento e correções auditáveis. A duração é calculada a partir das movimentações reais e continua sendo permanência operacional estimada — não inclui regras de ponto, intervalos legais, horas extras ou folha de pagamento.
 

@@ -24,7 +24,7 @@ if (startButton && stopButton && video && placeholder && status && form && codeI
     stopButton.classList.add('hidden');
   };
 
-  startButton.addEventListener('click', async () => {
+  const startScanner = async () => {
     if (!window.isSecureContext) {
       status.textContent = 'A câmera exige HTTPS ou localhost. Use a pesquisa manual nesta conexão.';
       return;
@@ -60,7 +60,15 @@ if (startButton && stopButton && video && placeholder && status && form && codeI
           ? 'Nenhuma câmera foi encontrada neste dispositivo. Use a pesquisa manual.'
           : 'Câmera indisponível ou ocupada neste dispositivo. Feche outros aplicativos que a usam ou pesquise manualmente.';
     }
-  });
+  };
+
+  startButton.addEventListener('click', startScanner);
+
+  // Queue mode: after a camera-driven confirmation, reopen the camera for the next wristband.
+  if (startButton.dataset.autostart === '1' && !document.hidden) {
+    status.textContent = 'Reabrindo a câmera para a próxima pulseira…';
+    startScanner();
+  }
 
   stopButton.addEventListener('click', () => {
     stopScanner();

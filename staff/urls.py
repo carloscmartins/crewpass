@@ -51,11 +51,6 @@ urlpatterns = [
         name='category_create',
     ),
     path(
-        'organizations/<slug:org_slug>/categories/functions/',
-        views.category_function_manage,
-        name='category_function_manage',
-    ),
-    path(
         'organizations/<slug:org_slug>/categories/<int:pk>/edit/',
         views.category_edit,
         name='category_edit',

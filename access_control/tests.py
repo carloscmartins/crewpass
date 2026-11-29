@@ -590,3 +590,53 @@ class AccessOperationTests(TestCase):
                 actor=self.operator,
                 reason='Correção solicitada por operador.',
             )
+
+    def test_camera_confirmation_returns_in_queue_mode_with_highlighted_result(self):
+        self.grant_operator()
+        self.client.force_login(self.operator)
+
+        preview = self.client.post(
+            self.operation_url(),
+            {'intent': 'scan', 'credential_code': self.credential.code},
+        )
+        self.assertContains(preview, 'name="source" value="scan"')
+        self.assertContains(preview, 'bg-emerald-400')
+
+        response = self.client.post(
+            self.operation_url(),
+            {
+                'intent': 'record',
+                'credential_id': self.credential.pk,
+                'expected_type': Movement.Type.ENTRY,
+                'last_movement_id': '',
+                'request_id': uuid.uuid4(),
+                'source': 'scan',
+                'confirm': 'on',
+            },
+        )
+
+        self.assertRedirects(response, f'{self.operation_url()}?fila=1', fetch_redirect_response=False)
+        page = self.client.get(response.url)
+        self.assertContains(page, 'data-autostart="1"')
+        self.assertContains(page, 'Entrada confirmada')
+        self.assertContains(page, '>1</span> <span class="text-muted">presente agora')
+
+    def test_manual_confirmation_does_not_reopen_camera(self):
+        self.grant_operator()
+        self.client.force_login(self.operator)
+
+        response = self.client.post(
+            self.operation_url(),
+            {
+                'intent': 'record',
+                'credential_id': self.credential.pk,
+                'expected_type': Movement.Type.ENTRY,
+                'last_movement_id': '',
+                'request_id': uuid.uuid4(),
+                'source': 'anything-else',
+                'confirm': 'on',
+            },
+        )
+
+        self.assertRedirects(response, self.operation_url())
+        self.assertNotContains(self.client.get(response.url), 'data-autostart')

@@ -50,28 +50,6 @@ def _format_duration_label(duration):
 
 
 @login_required
-def event_list(request, org_slug):
-    if not request.user.is_active:
-        raise PermissionDenied('Sua conta não está ativa.')
-    membership = get_membership(request, org_slug)
-    require_manager(membership)
-    events = Event.objects.filter(
-        organization=membership.organization,
-    ).order_by('-starts_at', 'name')
-    return _private_response(
-        render(
-            request,
-            'reports/event_list.html',
-            {
-                'organization': membership.organization,
-                'membership': membership,
-                'events': events,
-            },
-        )
-    )
-
-
-@login_required
 def dashboard(request, org_slug, event_id):
     membership, event = _manager_event(request, org_slug, event_id)
     assignments = assignments_with_last_valid_movement(event)

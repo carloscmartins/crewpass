@@ -1,0 +1,27 @@
+{% extends 'base.html' %}
+
+{% block title %}{{ transition.title }} · {{ event.name }} · CrewPass{% endblock %}
+
+{% block body %}
+{% include 'components/header.html' %}
+<main class="mx-auto w-full max-w-2xl px-4 py-8 sm:px-6 lg:px-8 lg:py-12">
+  <a class="text-sm text-muted underline decoration-line underline-offset-4 transition hover:text-brand" href="{{ cancel_url }}">← Voltar ao evento</a>
+  <div class="mt-7"><p class="text-xs font-semibold uppercase tracking-[0.2em] text-brand">{{ event.name }}</p><h1 class="mt-2 text-3xl font-medium tracking-tight">{{ transition.title }}</h1></div>
+  <section class="mt-6 border border-line bg-panel p-5 sm:p-7">
+    {% if error %}<div class="mb-5 border border-red-900 bg-red-950/40 px-4 py-3 text-sm text-red-200" role="alert">{{ error }}</div>{% endif %}
+    <p class="text-sm leading-6 text-muted">{{ transition.description }}</p>
+    <ul class="mt-3 list-disc space-y-1 pl-5 text-sm leading-6">
+      {% for point in transition.points %}<li>{{ point }}</li>{% endfor %}
+    </ul>
+    <dl class="mt-5 grid gap-4 border-t border-line pt-5 sm:grid-cols-2">
+      <div><dt class="text-xs uppercase tracking-wider text-muted">Situação atual</dt><dd class="mt-1 font-medium">{{ event.get_status_display }}</dd></div>
+      <div><dt class="text-xs uppercase tracking-wider text-muted">Período</dt><dd class="mt-1 font-medium">{{ event.starts_at|date:'d/m/Y H:i' }} – {{ event.ends_at|date:'d/m/Y H:i' }}</dd></div>
+    </dl>
+    <form class="mt-6 flex flex-col-reverse gap-3 border-t border-line pt-5 sm:flex-row sm:justify-end" method="post">
+      {% csrf_token %}
+      <a class="inline-flex min-h-11 items-center justify-center border border-line px-5 text-sm font-medium transition hover:border-primary" href="{{ cancel_url }}">Voltar</a>
+      <button class="min-h-11 px-5 text-sm font-semibold uppercase tracking-wider transition {% if transition.danger %}bg-red-700 text-white hover:bg-red-600{% else %}bg-brand text-black hover:bg-brand-strong{% endif %}" type="submit">{{ transition.submit_label }}</button>
+    </form>
+  </section>
+</main>
+{% endblock %}

@@ -302,3 +302,42 @@ class CredentialManagementTests(TestCase):
         self.event.save(update_fields=['status', 'updated_at'])
         with self.assertRaises(ValidationError):
             issue_credential(self.assignment, actor=self.user)
+
+    def test_replace_page_explains_that_person_and_history_are_kept(self):
+        credential = issue_credential(self.assignment, actor=self.user)
+
+        response = self.client.get(
+            reverse('credentials:action', args=[self.organization.slug, self.event.pk, credential.pk, 'replace'])
+        )
+
+        self.assertContains(response, 'Substituir pulseira')
+        self.assertContains(response, 'o cadastro não fica bloqueado')
+        self.assertContains(response, 'O histórico de entradas e saídas é mantido')
+        self.assertNotContains(response, credential.code)
+
+    def test_team_page_shows_credential_history_with_actor(self):
+        credential = issue_credential(self.assignment, actor=self.user)
+        replace_credential(credential, actor=self.user)
+
+        response = self.client.get(reverse('credentials:list', args=[self.organization.slug, self.event.pk]))
+
+        self.assertContains(response, 'Histórico de pulseiras (2)')
+        self.assertContains(response, 'Substituída')
+        self.assertContains(response, f'por {self.user.get_short_name()}')
+
+    def test_finished_event_blocks_credential_changes(self):
+        credential = issue_credential(self.assignment, actor=self.user)
+        self.event.status = Event.Status.FINISHED
+        self.event.save(update_fields=['status'])
+
+        replace = self.client.post(
+            reverse('credentials:action', args=[self.organization.slug, self.event.pk, credential.pk, 'replace']),
+            {'confirm': 'on'},
+        )
+        team = self.client.get(reverse('credentials:list', args=[self.organization.slug, self.event.pk]))
+
+        self.assertEqual(replace.status_code, 302)
+        credential.refresh_from_db()
+        self.assertEqual(credential.status, Credential.Status.ACTIVE)
+        self.assertContains(team, 'somente para consulta')
+        self.assertNotContains(team, 'Adicionar pessoa')

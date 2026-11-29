@@ -3,6 +3,7 @@ import uuid
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied, ValidationError
+from django.db.models import OuterRef, Subquery
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
@@ -38,11 +39,30 @@ def _display_name(user):
     return ' '.join(part for part in (user.first_name, user.last_name) if part).strip() or f'Usuário #{user.pk}'
 
 
+QUEUE_SOURCE = 'scan'
+
+
+def _present_count(event):
+    latest_valid = Movement.objects.filter(
+        event=event,
+        event_assignment_id=OuterRef('pk'),
+        correction__isnull=True,
+    ).order_by('-recorded_at', '-pk')
+    return EventAssignment.objects.filter(
+        organization_id=event.organization_id,
+        event=event,
+    ).annotate(
+        latest_type=Subquery(latest_valid.values('movement_type')[:1]),
+    ).filter(latest_type=Movement.Type.ENTRY).count()
+
+
 def _render_operation(request, membership, event, **extra_context):
     context = {
         'organization': membership.organization,
         'membership': membership,
         'event': event,
+        'present_count': _present_count(event),
+        'queue_mode': request.GET.get('fila') == '1',
         'search_form': ManualSearchForm(),
         'scan_lookup_form': ScanLookupForm(),
         'result_rows': [],
@@ -212,7 +232,13 @@ def operation(request, org_slug, event_id):
                 event,
                 operation_error='Credencial inválida, inativa ou não vinculada a este evento. Encaminhe ao credenciamento.',
             )
-        return _render_operation(request, membership, event, **_preview_context(credential))
+        return _render_operation(
+            request,
+            membership,
+            event,
+            source=QUEUE_SOURCE,
+            **_preview_context(credential),
+        )
 
     if intent == 'select':
         assignment_id = request.POST.get('assignment_id', '')
@@ -278,8 +304,12 @@ def operation(request, org_slug, event_id):
             f'{movement.event_assignment.staff_member.full_name} às {timezone.localtime(movement.occurred_at):%H:%M}.'
             if created
             else f'Esta confirmação já havia sido registrada como {action}.',
+            extra_tags=f'movement movement-{movement.movement_type.lower()}',
         )
-        return redirect('access_control:operation', org_slug=org_slug, event_id=event.pk)
+        operation_url = reverse('access_control:operation', args=[org_slug, event.pk])
+        if request.POST.get('source') == QUEUE_SOURCE:
+            operation_url = f'{operation_url}?fila=1'
+        return redirect(operation_url)
 
     return _render_operation(
         request,
@@ -321,7 +351,13 @@ def operator_management(request, org_slug, event_id):
     )
 
     if request.method == 'POST' and request.POST.get('intent') == 'grant':
-        if grant_form.is_valid():
+        if not event.is_editable:
+            grant_form.is_valid()
+            grant_form.add_error(
+                None,
+                'Somente eventos em planejamento ou ativos aceitam novos operadores.',
+            )
+        elif grant_form.is_valid():
             try:
                 _, created = grant_event_operator(
                     event,

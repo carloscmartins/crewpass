@@ -269,24 +269,6 @@ class EventReportsTests(TestCase):
         self.assertEqual(dashboard.status_code, 403)
         self.assertEqual(history.status_code, 403)
 
-    def test_reports_list_historical_events_for_managers(self):
-        finished = Event.objects.create(
-            organization=self.organization,
-            name='Evento Encerrado',
-            location='Recife',
-            starts_at='2026-10-01T18:00:00-03:00',
-            ends_at='2026-10-02T02:00:00-03:00',
-            status=Event.Status.FINISHED,
-        )
-        self.client.force_login(self.manager)
-
-        response = self.client.get(
-            reverse('reports:event_list', args=[self.organization.slug])
-        )
-
-        self.assertContains(response, self.event.name)
-        self.assertContains(response, finished.name)
-
     def test_history_filters_by_person_and_invalidated_status(self):
         assignment, credential = self.create_credentialed_assignment('Pessoa Corrigida')
         movement = self.record(assignment, credential, Movement.Type.ENTRY)

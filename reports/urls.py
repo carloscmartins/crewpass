@@ -5,7 +5,6 @@ from . import views
 app_name = 'reports'
 
 urlpatterns = [
-    path('organizations/<slug:org_slug>/reports/', views.event_list, name='event_list'),
     path(
         'organizations/<slug:org_slug>/events/<int:event_id>/reports/',
         views.dashboard,

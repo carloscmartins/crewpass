@@ -15,6 +15,9 @@
   <section class="mt-6 border border-line bg-panel p-5 sm:p-7" aria-labelledby="grant-title">
     <h2 id="grant-title" class="text-lg font-medium">Conceder acesso</h2>
     {% if grant_form.non_field_errors %}<div class="mt-4 border border-red-900 bg-red-950/40 px-4 py-3 text-sm text-red-200" role="alert">{{ grant_form.non_field_errors }}</div>{% endif %}
+    {% if not event.is_editable %}
+    <p class="mt-4 text-sm text-muted">Evento {{ event.get_status_display|lower }}: não é possível autorizar novos operadores. Autorizações ativas ainda podem ser revogadas.</p>
+    {% else %}
     <form class="mt-4 grid gap-4 sm:grid-cols-[1fr_auto] sm:items-end" method="post">
       {% csrf_token %}
       <input type="hidden" name="intent" value="grant">
@@ -27,6 +30,7 @@
       {% for error in grant_form.confirm.errors %}<p class="text-sm text-red-300 sm:col-span-2" role="alert">{{ error }}</p>{% endfor %}
       <button class="min-h-12 bg-brand px-5 text-sm font-semibold uppercase tracking-wider text-black transition hover:bg-brand-strong focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand sm:col-start-2" type="submit">Conceder acesso</button>
     </form>
+    {% endif %}
   </section>
 
   <section class="mt-6 border border-line bg-panel" aria-labelledby="active-operators-title">

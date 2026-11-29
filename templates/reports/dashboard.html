@@ -7,12 +7,11 @@
 <main class="mx-auto w-full max-w-7xl px-4 py-7 sm:px-6 lg:px-8 lg:py-10">
   <div class="flex flex-col gap-4 border-b border-line pb-5 sm:flex-row sm:items-end sm:justify-between">
     <div>
-      <a class="text-sm text-muted underline decoration-line underline-offset-4 hover:text-brand" href="{% url 'events:list' organization.slug %}">← Eventos</a>
-      <p class="mt-3 text-xs font-semibold uppercase tracking-[0.2em] text-brand">{{ event.get_status_display }} · {{ event.location }}</p>
+      <p class="text-xs font-semibold uppercase tracking-[0.2em] text-brand">{{ event.get_status_display }} · {{ event.location }}</p>
       <h1 class="mt-1 text-3xl font-medium tracking-tight">Acompanhamento</h1>
     </div>
     <div class="flex flex-wrap gap-3">
-      {% if event.status != 'CANCELLED' %}<a class="inline-flex min-h-11 items-center text-brand underline" href="{% url 'staff:event_team_add' organization.slug event.pk %}">Adicionar pessoa</a>{% endif %}
+      {% if event.is_editable %}<a class="inline-flex min-h-11 items-center text-brand underline" href="{% url 'staff:event_team_add' organization.slug event.pk %}">Adicionar pessoa</a>{% endif %}
       <a class="inline-flex min-h-11 items-center justify-center border border-line px-4 text-sm font-medium transition hover:border-brand hover:text-brand" href="{% url 'reports:present_list' organization.slug event.pk %}">Ver presentes</a>
       <a class="inline-flex min-h-11 items-center justify-center bg-brand px-4 text-sm font-semibold uppercase tracking-wider text-black transition hover:bg-brand-strong" href="{% url 'reports:history' organization.slug event.pk %}">Histórico</a>
     </div>
@@ -21,9 +20,9 @@
   <section class="mt-6" aria-labelledby="metrics-title">
     <h2 id="metrics-title" class="sr-only">Indicadores do evento</h2>
     <dl class="grid gap-3 sm:grid-cols-2 xl:grid-cols-6">
+      <div class="border border-emerald-800 bg-emerald-950/30 p-4 sm:p-5"><dt class="text-xs font-semibold uppercase tracking-wider text-emerald-200">Presentes agora</dt><dd class="mt-3 text-4xl font-semibold text-emerald-300">{{ metrics.present }}</dd><p class="mt-1 text-xs text-muted">Última movimentação válida: entrada</p></div>
       <div class="border border-line bg-panel p-4 sm:p-5"><dt class="text-xs uppercase tracking-wider text-muted">Participações credenciadas</dt><dd class="mt-3 text-3xl font-medium text-brand">{{ metrics.credentialed }}</dd><p class="mt-1 text-xs text-muted">Com ao menos uma credencial emitida</p></div>
       <div class="border border-line bg-panel p-4 sm:p-5"><dt class="text-xs uppercase tracking-wider text-muted">Já registraram entrada</dt><dd class="mt-3 text-3xl font-medium">{{ metrics.entered }}</dd><p class="mt-1 text-xs text-muted">Participações com alguma entrada válida</p></div>
-      <div class="border border-line bg-panel p-4 sm:p-5"><dt class="text-xs uppercase tracking-wider text-muted">Presentes agora</dt><dd class="mt-3 text-3xl font-medium text-emerald-300">{{ metrics.present }}</dd><p class="mt-1 text-xs text-muted">Última movimentação válida: entrada</p></div>
       <div class="border border-line bg-panel p-4 sm:p-5"><dt class="text-xs uppercase tracking-wider text-muted">Ainda não entraram</dt><dd class="mt-3 text-3xl font-medium">{{ metrics.not_entered }}</dd><p class="mt-1 text-xs text-muted">Sem movimentação válida</p></div>
       <div class="border border-line bg-panel p-4 sm:p-5"><dt class="text-xs uppercase tracking-wider text-muted">Saíram e não voltaram</dt><dd class="mt-3 text-3xl font-medium">{{ metrics.exited }}</dd><p class="mt-1 text-xs text-muted">Última movimentação válida: saída</p></div>
       <div class="border border-line bg-panel p-4 sm:p-5"><dt class="text-xs uppercase tracking-wider text-muted">Horas totais de permanência</dt><dd class="mt-3 text-2xl font-medium text-brand">{{ metrics.total_presence }}</dd><p class="mt-1 text-xs text-muted">Soma estimada da equipe; não é apuração de jornada</p></div>

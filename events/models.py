@@ -42,5 +42,10 @@ class Event(models.Model):
         if self.starts_at and self.ends_at and self.ends_at <= self.starts_at:
             raise ValidationError({'ends_at': 'O término deve ser posterior ao início.'})
 
+    @property
+    def is_editable(self):
+        """Team, credentials and operators can change only while preparing or operating."""
+        return self.status in (self.Status.PLANNING, self.Status.ACTIVE)
+
     def __str__(self):
         return self.name
