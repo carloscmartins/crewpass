@@ -54,12 +54,10 @@ def dashboard(request, org_slug, event_id):
     membership, event = _manager_event(request, org_slug, event_id)
     assignments = assignments_with_last_valid_movement(event)
     presence_periods, total_presence = presence_periods_for_event(event)
-    recent_movements = list(
-        event_movements(event).order_by('-recorded_at', '-pk')[:10]
-    )
-    for movement in recent_movements:
-        movement.is_valid = getattr(movement, 'correction', None) is None
-        movement.recorded_by_label = _user_label(movement.recorded_by)
+    for period in presence_periods:
+        period['duration_label'] = _format_duration_label(period['duration'])
+        period['entry_by_label'] = _user_label(period['entry_by'])
+        period['exit_by_label'] = _user_label(period['exit_by'])
 
     metrics = {
         'credentialed': assignments.count(),
@@ -82,7 +80,6 @@ def dashboard(request, org_slug, event_id):
             'event': event,
             'metrics': metrics,
             'presence_periods': presence_periods,
-            'recent_movements': recent_movements,
         },
     )
     return _private_response(response)

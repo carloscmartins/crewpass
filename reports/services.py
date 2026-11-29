@@ -83,6 +83,9 @@ def presence_periods_for_event(event, as_of=None):
             'assignment': movement.event_assignment,
             'entry_at': entry_at.occurred_at,
             'exit_at': movement.occurred_at,
+            'entry_by': entry_at.recorded_by,
+            'exit_by': movement.recorded_by,
+            'duration': duration,
             'sort_at': movement.recorded_at,
         })
 
@@ -93,6 +96,9 @@ def presence_periods_for_event(event, as_of=None):
             'assignment': entry.event_assignment,
             'entry_at': entry.occurred_at,
             'exit_at': None,
+            'entry_by': entry.recorded_by,
+            'exit_by': None,
+            'duration': duration,
             'sort_at': entry.recorded_at,
         })
 

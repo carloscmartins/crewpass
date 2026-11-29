@@ -29,60 +29,35 @@
     </dl>
   </section>
 
-  <section class="mt-7 overflow-hidden border border-line bg-panel" aria-labelledby="recent-title">
+  <section class="mt-7 overflow-hidden border border-line bg-panel" aria-labelledby="presence-periods-title">
     <div class="flex flex-col gap-3 border-b border-line px-5 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
-      <div><h2 id="recent-title" class="font-medium">Movimentações recentes</h2><p class="mt-1 text-xs text-muted">Registros invalidados continuam visíveis para preservar a auditoria.</p></div>
+      <div>
+        <h2 id="presence-periods-title" class="font-medium">Check-ins e check-outs</h2>
+        <p class="mt-1 text-xs text-muted">Uma linha por permanência, com a entrada e a saída correspondente; a mais recente primeiro. Registros invalidados ficam no histórico completo.</p>
+      </div>
       <a class="text-sm font-medium text-brand underline decoration-brand/30 underline-offset-4" href="{% url 'reports:history' organization.slug event.pk %}">Abrir histórico completo</a>
     </div>
     <div class="overflow-x-auto">
-      <table class="w-full min-w-[50rem] text-left text-sm">
-        <thead class="border-b border-line bg-black/30 text-xs uppercase tracking-wider text-muted"><tr><th class="px-4 py-3 font-medium">Profissional</th><th class="px-4 py-3 font-medium">Movimentação</th><th class="px-4 py-3 font-medium">Registrada em</th><th class="px-4 py-3 font-medium">Responsável</th><th class="px-4 py-3 font-medium">Situação</th></tr></thead>
-        <tbody class="divide-y divide-line">
-          {% for movement in recent_movements %}
-            <tr>
-              <td class="px-4 py-3 font-medium">{{ movement.event_assignment.staff_member.full_name }}</td>
-              <td class="px-4 py-3">{{ movement.get_movement_type_display }}</td>
-              <td class="px-4 py-3 text-muted">{{ movement.recorded_at|date:'d/m/Y H:i:s' }}</td>
-              <td class="px-4 py-3 text-muted">{{ movement.recorded_by_label }}</td>
-              <td class="px-4 py-3">{% if movement.is_valid %}<span class="text-emerald-300">Válida</span>{% else %}<span class="text-amber-200">Invalidada</span>{% endif %}</td>
-            </tr>
-          {% empty %}
-            <tr><td class="px-5 py-8 text-sm text-muted" colspan="5">Ainda não há movimentações neste evento.</td></tr>
-          {% endfor %}
-        </tbody>
-      </table>
-    </div>
-  </section>
-
-  <section class="mt-7 overflow-hidden border border-line bg-panel" aria-labelledby="presence-periods-title">
-    <div class="border-b border-line px-5 py-4 sm:px-6">
-      <h2 id="presence-periods-title" class="font-medium">Permanências por profissional</h2>
-      <p class="mt-1 text-xs text-muted">Cada linha representa uma entrada válida e sua saída correspondente. Permanências em aberto aparecem como “Em andamento”.</p>
-    </div>
-    <div class="overflow-x-auto">
-      <table class="w-full min-w-[52rem] text-left text-sm">
-        <thead class="border-b border-line bg-black/30 text-xs uppercase tracking-wider text-muted"><tr><th class="px-4 py-3 font-medium">Profissional</th><th class="px-4 py-3 font-medium">Data de entrada</th><th class="px-4 py-3 font-medium">Hora de entrada</th><th class="px-4 py-3 font-medium">Data de saída</th><th class="px-4 py-3 font-medium">Hora de saída</th></tr></thead>
+      <table class="w-full min-w-[54rem] text-left text-sm">
+        <thead class="border-b border-line bg-black/30 text-xs uppercase tracking-wider text-muted"><tr><th class="px-4 py-3 font-medium">Pessoa</th><th class="px-4 py-3 font-medium">Check-in</th><th class="px-4 py-3 font-medium">Check-out</th><th class="px-4 py-3 font-medium">Permanência</th></tr></thead>
         <tbody class="divide-y divide-line">
           {% for period in presence_periods %}
             <tr>
-              <td class="px-4 py-3 font-medium">{{ period.assignment.staff_member.full_name }}</td>
-              <td class="px-4 py-3 text-muted">{{ period.entry_at|date:'d/m/Y' }}</td>
-              <td class="px-4 py-3 text-muted">{{ period.entry_at|date:'H:i' }}</td>
-              {% if period.exit_at %}
-                <td class="px-4 py-3 text-muted">{{ period.exit_at|date:'d/m/Y' }}</td>
-                <td class="px-4 py-3 text-muted">{{ period.exit_at|date:'H:i' }}</td>
-              {% else %}
-                <td class="px-4 py-3 text-muted" colspan="2"><span class="text-emerald-300">Em andamento</span></td>
-              {% endif %}
+              <td class="px-4 py-3"><span class="block font-medium">{{ period.assignment.staff_member.full_name }}</span><span class="mt-0.5 block text-xs text-muted">{{ period.assignment.company|default:'Sem empresa' }}{% if period.assignment.staff_member.staff_role %} · {{ period.assignment.staff_member.staff_role.name }}{% endif %}</span></td>
+              <td class="px-4 py-3"><span class="block text-emerald-300">↓ {{ period.entry_at|date:'d/m/Y H:i' }}</span>{% if period.entry_by_label %}<span class="mt-0.5 block text-xs text-muted">por {{ period.entry_by_label }}</span>{% endif %}</td>
+              <td class="px-4 py-3">
+                {% if period.exit_at %}<span class="block text-orange-300">↑ {{ period.exit_at|date:'d/m/Y H:i' }}</span>{% if period.exit_by_label %}<span class="mt-0.5 block text-xs text-muted">por {{ period.exit_by_label }}</span>{% endif %}
+                {% else %}<span class="inline-flex border border-emerald-800 px-2 py-0.5 text-xs font-medium text-emerald-300">Em andamento</span>{% endif %}
+              </td>
+              <td class="px-4 py-3 {% if period.exit_at %}text-muted{% else %}text-emerald-300{% endif %}">{{ period.duration_label }}{% if not period.exit_at %} até agora{% endif %}</td>
             </tr>
           {% empty %}
-            <tr><td class="px-5 py-8 text-sm text-muted" colspan="5">Ainda não há permanências registradas neste evento.</td></tr>
+            <tr><td class="px-5 py-8 text-sm text-muted" colspan="4">Ainda não há check-ins neste evento.</td></tr>
           {% endfor %}
         </tbody>
       </table>
     </div>
   </section>
-
 
 </main>
 {% endblock %}

@@ -124,7 +124,15 @@ class EventReportsTests(TestCase):
             },
         )
         self.assertRegex(response.context['metrics']['total_presence'], r'^\d+ h \d{2} min$')
-        self.assertEqual(response.context['recent_movements'][0].event_assignment, assignment_out[0])
+        periods = response.context['presence_periods']
+        self.assertEqual(periods[0]['assignment'], assignment_out[0])
+        self.assertIsNotNone(periods[0]['exit_at'])
+        self.assertEqual(
+            [period['assignment'] for period in periods].count(assignment_out[0]),
+            1,
+            'Check-in e check-out da mesma permanência devem ficar numa única linha.',
+        )
+        self.assertNotIn('recent_movements', response.context)
         self.assertEqual(entry.movement_type, Movement.Type.ENTRY)
 
     def test_dashboard_sums_valid_presence_intervals_and_open_entries(self):
@@ -212,7 +220,7 @@ class EventReportsTests(TestCase):
         open_period = next(period for period in periods if period['exit_at'] is None)
         self.assertEqual(open_period['assignment'], first_assignment)
         self.assertEqual(open_period['entry_at'], base + timedelta(hours=5))
-        self.assertContains(response, 'Permanências por profissional')
+        self.assertContains(response, 'Check-ins e check-outs')
         self.assertContains(response, 'Em andamento')
 
     def test_present_list_is_based_on_latest_valid_movement(self):
