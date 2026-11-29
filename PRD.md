@@ -1,9 +1,9 @@
 # CrewPass — Product Requirements Document (PRD)
 
 **Produto:** CrewPass  
-**Versão:** 1.0  
-**Status:** Base inicial do MVP — decisões em aberto identificadas  
-**Data:** 06/11/2026  
+**Versão:** 1.1  
+**Status:** MVP em validação com cliente — propostas do feedback de 24/11/2026 registradas na seção 21  
+**Data:** 06/11/2026 (revisado em 28/11/2026)  
 **Idioma da interface:** Português do Brasil (pt-BR)
 
 ---
@@ -330,7 +330,7 @@ O sistema deverá permitir consultar e exportar relatórios básicos por:
 
 A exportação poderá começar por CSV e evoluir conforme a necessidade dos usuários.
 O CSV deverá conter apenas os dados operacionais necessários e não incluir CPF, telefone, e-mail, observações pessoais, token ou conteúdo do QR Code.
-Relatórios e exportações ficam restritos a administradores e supervisores com associação ativa. Operadores mantêm acesso somente à operação dos eventos autorizados. O CSV conterá campos operacionais mínimos e não incluirá CPF, telefone, e-mail, observações pessoais, token ou QR Code.
+Relatórios e exportações ficam restritos a administradores e supervisores com associação ativa. Operadores mantêm acesso somente à operação dos eventos autorizados.
 
 ### RF-17 — Importação de planilhas
 
@@ -364,7 +364,7 @@ Correções deverão exigir justificativa, usuário responsável, data/hora e re
 - RN-02: Os dados de uma organização não poderão ser acessados por usuários de outra organização sem autorização explícita.
 - RN-03: Um evento pertence a uma única organização no MVP.
 - RN-04: Um profissional poderá participar de vários eventos.
-- RN-05: A empresa, categoria e função deverão ser definidas no contexto da participação no evento.
+- RN-05: A empresa é definida no contexto da participação no evento; a categoria e a função pertencem ao cadastro do profissional e são herdadas pela participação.
 
 ### 8.2 Participação e credencial
 
@@ -399,7 +399,6 @@ Correções deverão exigir justificativa, usuário responsável, data/hora e re
 - RN-28: A invalidação de uma movimentação deverá provocar o recálculo da situação da participação no evento com base no histórico válido, inclusive após substituição de credencial.
 - RN-29: O fluxo de correção deverá possuir permissão própria, separada da operação normal de entrada e saída, e exigir associação ativa de administrador/supervisor.
 - RN-30: A substituição ou reemissão de credencial não reinicia a sequência de movimentações da participação no evento.
-- RN-31: Somente a movimentação válida mais recente da participação pode ser invalidada; para corrigir uma anterior, as posteriores deverão ser invalidadas primeiro, em ordem inversa, sem cascata automática.
 - RN-31: Somente a movimentação válida mais recente da participação pode ser invalidada; para corrigir uma anterior, as posteriores deverão ser invalidadas primeiro, em ordem inversa, sem cascata automática.
 
 ## 9. Fluxos operacionais
@@ -708,19 +707,6 @@ Campos sugeridos:
 
 O log deverá evitar armazenar dados pessoais desnecessários.
 
-### 11.14 `MovementCorrection`
-
-Registra a invalidação auditável de uma movimentação sem editar ou apagar o registro original.
-
-Campos sugeridos:
-- `id`
-- `movement` (única movimentação original invalidada)
-- `reason`
-- `corrected_by`
-- `corrected_at`
-
-No Sprint 5, a correção aplica-se somente à movimentação válida mais recente da participação.
-
 ### 11.13 `EventOperatorGrant`
 
 Autoriza um vínculo ativo de operador da organização a operar um evento específico. Administradores e supervisores ativos mantêm acesso de gestão aos eventos da organização.
@@ -747,6 +733,31 @@ Campos sugeridos:
 - `corrected_at`
 
 No Sprint 5, a correção aplica-se somente à movimentação válida mais recente da participação.
+
+### 11.15 `Shift`
+
+Turno reutilizável da organização.
+
+Campos:
+- `id`
+- `organization`
+- `name` (único por organização)
+- `starts_at` e `ends_at` (somente horário; quando o término é menor que o início, o turno termina no dia seguinte)
+- `is_active`
+- `created_at`
+- `updated_at`
+
+### 11.16 `EventAssignmentShift`
+
+Turno previsto de uma participação no evento. Não bloqueia movimentações reais.
+
+Campos:
+- `id`
+- `event_assignment` (único: no máximo um turno por participação)
+- `shift`
+- `created_by` e `updated_by`
+- `created_at`
+- `updated_at`
 
 ## 12. Arquitetura técnica
 
@@ -840,7 +851,7 @@ O CrewPass registra movimentações de acesso ao evento. Os dados não deverão 
 
 - Interface moderna, profissional e responsiva.
 - Tema escuro como padrão inicial.
-- Paleta harmoniosa com tons de azul e cores de destaque.
+- Superfícies pretas/grafite, texto claro e dourado como destaque, com contraste adequado (referência: `Design-Reference/lamborghini/`, sem copiar marca ou conteúdo automotivo).
 - Cards para indicadores.
 - Tabelas organizadas e filtros objetivos.
 - Componentes reutilizáveis e consistentes.
@@ -939,13 +950,40 @@ A ordem abaixo é uma proposta inicial e poderá ser ajustada conforme a valida�
 - [ ] Testar fluxos de turno noturno, múltiplos dias, ausência de checkout, substituição/dobra e correções.
 - [ ] Validar em celulares/tablets reais, com múltiplos operadores, permissões e isolamento entre organizações.
 
+Itens de jornada propostos em 28/11/2026, a partir da revisão de UX e do feedback da cliente (seção 21); dependem de autorização antes da implementação:
+
+- [ ] Menu fixo com Eventos, Pessoas, Empresas e Categorias, e atalho **+ Pessoa** sempre visível.
+- [ ] Remover caminhos duplicados: associação e turno ficam somente dentro do evento (**Equipe do evento**); a lista geral de participações e a página órfã de relatórios saem ou viram filtro.
+- [ ] Padronizar termos: **Cadastro de pessoas** (permanente) e **Equipe do evento** (participação).
+- [ ] Tela de substituição de credencial explicando que a pessoa e o histórico são mantidos e o QR anterior deixa de valer; histórico de credenciais visível na linha da pessoa.
+- [ ] Faixa de etapas do evento (equipe → pulseiras → operadores → ativar) e ações explícitas **Ativar evento** e **Encerrar evento**; novo evento sempre começa em planejamento.
+- [ ] Evento encerrado em modo somente leitura.
+- [ ] Turno visível e editável na linha da pessoa em **Equipe do evento**.
+- [ ] Portaria: sucesso e erro com cores distintas, entrada e saída visualmente diferentes, contador de presentes e modo fila (câmera reaberta automaticamente), mantendo a confirmação explícita.
+- [ ] Correções de texto: ajuda do cadastro de profissional, busca de categorias e navegação duplicada no acompanhamento.
+
 **Critério de conclusão:** um gestor consegue preparar um evento sem depender de orientação externa; a equipe consegue operar e consultar permanências por data/turno, mantendo histórico, isolamento e correções auditáveis. A duração é calculada a partir das movimentações reais e continua sendo permanência operacional estimada — não inclui regras de ponto, intervalos legais, horas extras ou folha de pagamento.
 
 **Status:** em andamento. A página do evento guia a preparação; um profissional novo pode ser cadastrado e associado ao evento na mesma tela, mantendo os modelos separados; categorias e funções são gerenciadas juntas, com atalho para reabrir uma categoria existente e função filtrada pela categoria na participação; o cadastro atual permite um turno por participação; e a ação de invalidação ficou mais clara. A portaria identifica a pessoa, mostra a ação e pede confirmação. Os filtros por data e turno continuam pendentes. A inclusão do número físico da pulseira aguarda validação do cliente. O arquivo `MaterialApoio/EVENTO DELL.xlsx` será usado como referência, não como formato de importação direta.
 
+### Sprint 6b — Controle de contrato e relatórios por dia (proposta, aguarda respostas da cliente)
+
+**Objetivo:** permitir comparar o contratado, o entregue e o que será pago por empresa, e responder rapidamente por dia e por setor. Detalhes na seção 21.2; depende das decisões pendentes 9 a 13.
+
+- [ ] Vagas contratadas (previsto) por empresa no evento, e opcionalmente por setor.
+- [ ] Check-out opcional por categoria ou função, com regra de check-in diário para quem não exige saída.
+- [ ] Definição do dia de operação e filtro por dia em todo o acompanhamento.
+- [ ] Painel com resumo (previsto, credenciados, check-ins e check-outs com percentual), quebra por empresa, por setor/dia e por dia, e gráficos de check-ins por dia e por setor.
+- [ ] Relatório por empresa e por dia para assinatura da contratada.
+- [ ] Relatórios para baixar: credenciados, check-ins consolidados, não credenciados e vagas por empresa/setor.
+- [ ] Situação de impressão e entrega da pulseira.
+
+**Critério de conclusão:** a organização consegue, ao fim de cada dia, enviar a cada empresa o relatório do que foi entregue e comparar com o contratado.
+
 ### Sprint 7 — Importação e preparação para piloto (replanejado)
 
 - [ ] Importação genérica Excel/CSV a partir de formato documentado.
+- [ ] Emissão e impressão de pulseiras em lote; adição de várias pessoas à equipe de uma vez.
 - [ ] Prévia, validação de registros e identificação de duplicidades.
 - [ ] Testes dos fluxos críticos e preparação do piloto.
 - [ ] Revisão final de permissões, isolamento entre organizações e operação com múltiplos operadores.
@@ -1015,6 +1053,13 @@ As decisões abaixo não devem ser tratadas como já aprovadas:
 6. **Dados pessoais:** definir se CPF será obrigatório, opcional ou não coletado, conforme a necessidade operacional.
 7. **Produção:** definir hospedagem, banco PostgreSQL, backups e monitoramento antes do piloto real.
 8. **Número físico da pulseira:** validar com o cliente se o identificador físico deve ser armazenado; se confirmado, definir escopo de unicidade e comportamento ao substituir uma credencial.
+9. **Unidade das vagas contratadas:** pessoas por dia (diárias somadas) ou total de pessoas no evento; por empresa ou por empresa e setor. O exemplo da cliente (3 + 7 + 8 = 18 check-ins contra 20 contratados) sugere diárias.
+10. **Check-out opcional:** quais serviços exigem check-out e se a configuração fica na categoria ou na função.
+11. **Dia de operação:** a qual dia pertence um turno que atravessa a meia-noite (proposta: o dia de início do turno ou da entrada).
+12. **CPF e observação no relatório por empresa:** o pedido da cliente contradiz a decisão atual de não incluir CPF nem observações em exportações. Proposta na seção 21.2; precisa de aprovação e de base legal registrada.
+13. **Formato do relatório para assinatura:** PDF para impressão e assinatura, Excel, ou ambos.
+14. **Modo fila na portaria:** a cliente sugeriu check-in "super rápido" na passagem. Proposta: câmera contínua com um toque para confirmar. Registrar sem confirmação contradiz RF-09 e RN-18 e só deve ser considerado por decisão explícita.
+15. **Documentos por empresa:** quem valida (equipe da organização ou segurança do trabalho externa), quais documentos e por quanto tempo são guardados.
 
 ## 20. Critérios gerais de aceite do MVP
 
@@ -1035,6 +1080,66 @@ O MVP será considerado funcional quando for possível:
 13. Visualizar indicadores básicos.
 14. Garantir que uma organização não acesse dados de outra.
 15. Tratar tentativas simultâneas de movimentação sem gerar sequência inconsistente.
+
+## 21. Feedback da cliente e propostas (24/11/2026)
+
+Registro das sugestões recebidas no documento `24_11_26.docx` e das propostas derivadas. Nada nesta seção está aprovado: os itens dependem das decisões pendentes da seção 19 e da autorização de escopo. O sistema usado hoje pela cliente serviu apenas como referência funcional; sua marca, layout e conteúdo não devem ser copiados.
+
+### 21.1 Dúvidas da cliente e respostas
+
+- **A substituição de credencial apaga a pessoa?** Não. A credencial anterior passa a "substituída", o QR antigo deixa de valer, o histórico de movimentações continua e o `CredentialAuditLog` registra quem fez e quando. A tela deve deixar isso explícito (Sprint 6).
+- **O vínculo é o cadastro?** Não. O cadastro da pessoa (`StaffMember`) é permanente e reutilizável; a participação (`EventAssignment`) define quem trabalha em cada evento. A interface deve usar sempre os termos **Cadastro de pessoas** e **Equipe do evento** (Sprint 6).
+- **Onde cadastrar um novo colaborador?** O caminho estava escondido. Proposta: menu fixo e atalho **+ Pessoa** (Sprint 6).
+- **Leitura do QR:** avaliada positivamente. A cliente sugeriu um check-in ainda mais rápido na passagem; ver decisão pendente 14.
+
+### 21.2 Propostas para controle de contrato (Sprint 6b)
+
+**Vagas contratadas.** Cada empresa pode ter uma quantidade prevista no evento, e opcionalmente por setor. O painel compara previsto, entregue e saldo, para apoiar o pagamento por "cabeças entregues". A unidade de contagem depende da decisão pendente 9.
+
+**Check-out opcional.** Nem todos os serviços exigem check-out; apenas os serviços essenciais com apontamento. Proposta:
+- A categoria ou função indica se exige check-out.
+- Para quem exige, mantém-se a sequência atual de ENTRADA/SAÍDA (RN-12 a RN-25).
+- Para quem não exige, cada leitura registra o check-in do dia, no máximo um por dia de operação; nova leitura no mesmo dia informa que o check-in já foi feito.
+- "Presentes agora", permanências e percentual de check-out consideram somente quem exige check-out.
+
+**Dia de operação.** Indicadores, quebras e relatórios passam a ser filtráveis por dia. Turnos que atravessam a meia-noite seguem a decisão pendente 11.
+
+**Painel de acompanhamento proposto:**
+
+| Bloco | Conteúdo |
+|---|---|
+| Resumo | Previsto, credenciados, check-ins (com % do previsto) e check-outs (com % de quem exige) |
+| Por empresa | Credenciados, check-ins por dia e acumulado, check-outs, previsto e saldo |
+| Por setor/dia | Check-ins por dia e setor; "setor" corresponde a categoria + função + turno |
+| Por dia | Resumo diário de check-ins e de pulseiras impressas e entregues |
+| Gráficos | Check-ins por dia (linha) e por setor (barras); pico por horário fica para depois |
+
+**Relatório por empresa para assinatura.** Diariamente, a organização envia a cada empresa contratada a lista do que foi entregue; a empresa assina e devolve. Campos pedidos: empresa, turno, nome, CPF, data, hora de check-in, hora de check-out (quando houver) e observação (quando houver). Proposta, condicionada às decisões pendentes 12 e 13:
+- Relatório separado do CSV operacional, gerado por empresa e por dia.
+- Inclui CPF e observação somente se aprovado; nunca inclui token nem QR Code.
+- Restrito a administradores e supervisores ativos, com a geração registrada em auditoria.
+- O CSV operacional (RF-16) continua sem CPF, contatos e observações.
+
+**Outros relatórios para baixar:** credenciados, check-ins consolidados por pessoa, não credenciados (na equipe sem credencial ativa) e vagas por empresa/setor.
+
+**Impressão e entrega da pulseira.** Registrar quando a pulseira foi impressa e quando foi entregue, ligado à impressão em lote do Sprint 7.
+
+**Não adotar:** a ação "limpar check-ins/check-outs" do sistema de referência, por contradizer RN-26 e a preservação do histórico.
+
+### 21.3 Para depois (fora do escopo atual)
+
+- **Documentos por empresa:** envio de documentos e validação pela segurança do trabalho. Exige armazenamento de arquivos, fluxo de aprovação, novo perfil de acesso e tratamento LGPD; candidato a sprint própria após a decisão pendente 15.
+- **Zonas de circulação:** continua fora do escopo (seção 5.2). Etapa intermediária possível: apenas imprimir a zona na pulseira.
+- **Grupo de eventos:** agrupar fases como montagem, show e desmontagem, com indicadores consolidados.
+- **Pico de horário de credenciamento:** mais útil para visitantes; reavaliar se o produto passar a atender esse público.
+
+### 21.4 Perguntas para a cliente
+
+1. A vaga contratada é contada em pessoas por dia ou no total do evento? Por empresa ou por empresa e setor?
+2. Quais serviços exigem check-out? A regra é por categoria ou por função?
+3. O relatório para assinatura deve ser PDF, Excel ou ambos?
+4. Na fila, um toque para confirmar é aceitável, ou a leitura precisa registrar sozinha?
+5. Quem valida os documentos das empresas e quais documentos são exigidos?
 
 ---
 
